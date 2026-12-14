@@ -97,7 +97,7 @@ dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
  #cLbl{bottom:auto;top:calc(var(--head) + 66px);left:auto;right:var(--gutter)}
  .pgrid{grid-template-columns:1fr}.pwho{grid-row:auto}.pbox.wide2{grid-column:auto}
 }
-@media(max-width:1060px) and (max-height:560px) and (orientation:landscape){
+@media(max-width:1060px) and (orientation:landscape){
  #cabin{--vw:min(calc(52vw - var(--gutter)),calc((100dvh - var(--head) - 190px) * 16 / 9));--vl:calc(100vw - var(--gutter) - var(--vw))}
  #cabin.vid #cStory{right:auto;width:40vw;top:calc(var(--head) + 66px);bottom:calc(var(--head) + 84px);max-height:none}
  #cVid{top:calc(var(--head) + 70px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}

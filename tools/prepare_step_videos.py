@@ -1,7 +1,11 @@
 # 把 Runway 生成的六段情景视频转码进 build/embed，并写清单供 build_orbit.py 校验
-# 用法：python3 tools/prepare_step_videos.py <版本名> <源目录> [task_ids.json]
-# 源目录里需要 s1.mp4 … s6.mp4；task_ids.json 是 {"1": "<Runway 任务 ID>", ...}
-import hashlib, json, os, re, subprocess, sys
+# 用法：python3 tools/prepare_step_videos.py <版本名> <源目录> [meta.json]
+# 源目录里需要 s1.mp4 … s6.mp4。
+# meta.json 形如 {"1": {"video_task": "...", "frame_task": "...", "model": "...", "credits": 206,
+#                      "frame_prompt": "...", "video_prompt": "...", "refs": ["room", "disc", ...]}, ...}
+# 版本名不含 standin 时，meta.json 必须给出六段的 video_task 和 frame_task。
+# 六段全部转码并校验通过后才替换 build/embed 里的文件，中途失败不会留下半新半旧的一组。
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMBED = os.path.join(R, 'build', 'embed')
@@ -24,28 +28,43 @@ def probe(path):
 
 def main():
     if len(sys.argv) < 3:
-        raise SystemExit(__doc__ or '用法：python3 tools/prepare_step_videos.py <版本名> <源目录> [task_ids.json]')
+        raise SystemExit('用法：python3 tools/prepare_step_videos.py <版本名> <源目录> [meta.json]')
     version, src = sys.argv[1], sys.argv[2]
-    tasks = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
+    meta = json.load(open(sys.argv[3], encoding='utf8')) if len(sys.argv) > 3 else {}
+    if 'standin' not in version:
+        missing = [k for k in range(1, 7) if not (meta.get(str(k), {}).get('video_task') and meta.get(str(k), {}).get('frame_task'))]
+        if missing:
+            raise SystemExit(f'正式版本必须在 meta.json 里写明每段的 video_task 和 frame_task，缺：第 {missing} 段')
     os.makedirs(EMBED, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix='steps_', dir=EMBED)
     items = []
-    for k in range(1, 7):
-        s = os.path.join(src, f's{k}.mp4')
-        if not os.path.exists(s):
-            raise SystemExit(f'缺少源视频：{s}')
-        out = os.path.join(EMBED, f'step{k}.mp4')
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', s, '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=24',
-                        '-c:v', 'libx264', '-profile:v', 'high', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p',
-                        '-movflags', '+faststart', '-an', out], check=True)
-        m = probe(out)
-        if (m['w'], m['h']) != (1280, 720) or m['audio'] or not 3.5 <= m['sec'] <= 6.5 or os.path.getsize(out) < 50_000:
-            raise SystemExit(f'第 {k} 段不合格：{m}，{os.path.getsize(out)} 字节')
-        items.append({'step': k, 'file': f'step{k}.mp4', 'bytes': os.path.getsize(out),
-                      'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
-                      'source': os.path.relpath(s, R), 'runway_task': tasks.get(str(k), ''), **m})
-        print(f'第 {k} 段 {m["w"]}×{m["h"]} {m["sec"]} 秒 {os.path.getsize(out) // 1024} KB')
-    json.dump({'version': version, 'steps': items}, open(MANIFEST, 'w'), ensure_ascii=False, indent=1)
-    print('清单已写入', os.path.relpath(MANIFEST, R), '版本', version)
+    try:
+        for k in range(1, 7):
+            s = os.path.join(src, f's{k}.mp4')
+            if not os.path.exists(s):
+                raise SystemExit(f'缺少源视频：{s}')
+            out = os.path.join(tmp, f'step{k}.mp4')
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', s,
+                            '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=24',
+                            '-c:v', 'libx264', '-profile:v', 'high', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p',
+                            '-movflags', '+faststart', '-an', out], check=True)
+            m = probe(out)
+            size = os.path.getsize(out)
+            if (m['w'], m['h']) != (1280, 720) or m['audio'] or not 3.5 <= m['sec'] <= 6.5 or size < 50_000:
+                raise SystemExit(f'第 {k} 段不合格：{m}，{size} 字节')
+            items.append({'step': k, 'file': f'step{k}.mp4', 'bytes': size,
+                          'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
+                          'source': os.path.relpath(s, R),
+                          'source_sha256': hashlib.sha256(open(s, 'rb').read()).hexdigest(),
+                          **m, **meta.get(str(k), {})})
+            print(f'第 {k} 段 {m["w"]}×{m["h"]} {m["sec"]} 秒 {size // 1024} KB')
+        for it in items:  # 六段都合格，才一起替换
+            os.replace(os.path.join(tmp, it['file']), os.path.join(EMBED, it['file']))
+        with open(MANIFEST, 'w', encoding='utf8') as f:
+            json.dump({'version': version, 'steps': items}, f, ensure_ascii=False, indent=1)
+        print('清单已写入', os.path.relpath(MANIFEST, R), '版本', version)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == '__main__':

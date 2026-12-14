@@ -11,10 +11,10 @@ const STEPS = [
     user: '停下来旁听，手指在扶手上跟拍。', prod: '合奏盘用舱内已有的采样自动生成音乐，环屏光点随节拍走。', serv: '酒店把合奏盘立在客厅中央，入住指南里有一页介绍。',
     mods: [0, 1], note: ['假设', '声音和光点足以让路过的旅客停下。'], tr: [1, 1, 1], cam: [4.2, 0.12, -0.25, 0.12] },
   { key: '接触产品', lead: '他靠近合奏盘，环屏亮起一圈引导。',
-    user: '一只手扶住盘缘稳住身体，另一只手搭到亮起的琴键旁。', prod: '光点沿环屏走到他手边，提示从哪一枚琴键开始。', serv: '服务人员在一旁，可以示范，也可以不打扰。',
+    user: '漂到盘边，一只手搭上盘缘稳住身体。', prod: '光点沿环屏走到他手边，提示从哪一枚琴键开始。', serv: '服务人员在一旁，可以示范，也可以不打扰。',
     mods: [2], note: ['假设', '不看文字也能明白从哪里开始。'], tr: [1, 0, 0], cam: [3.5, 0.14, -0.1, 0.2] },
   { key: '采样', lead: '合奏盘采两种样，他的心跳，和窗外这一刻的宇宙。',
-    user: '手掌贴住中央唱片约十秒，并点同意。', prod: '暖色光点从手腕流入，冷色光点从舷窗流入，AI 把两路数据生成一段只属于此刻的旋律。', serv: '心率只在本人同意后使用，默认不离开合奏盘。',
+    user: '先点同意，再把手掌贴住中央唱片约十秒。', prod: '暖色光点从手腕流入，冷色光点从舷窗流入，AI 把两路数据生成一段只属于此刻的旋律。', serv: '心率只在本人同意后使用，默认不离开合奏盘。',
     mods: [0, 1], note: ['待验证', '采宇宙具体采什么数据还没有定，演示里用舷窗流入的光点代指。'], tr: [0, 1, 0], cam: [3.7, -0.18, 0.05, 0.22] },
   { key: '辅助演奏', lead: '琴键依次亮起，告诉他下一个音在哪。',
     user: '跟着亮点一枚一枚按琴键，弹错了旋律也不会停。', prod: '亮点按他的速度放慢或加快，环屏显示进度。', serv: '耳机独立监听，不打扰客厅里的其他住客。',
@@ -183,7 +183,7 @@ const VSRC = CABIN.vids || [], VURL = []; // 用到哪一段才解码哪一段
 const vurl = k => VURL[k] || (VURL[k] = URL.createObjectURL(new Blob([b64buf(VSRC[k])], { type: 'video/mp4' })));
 const vid = $('cVid'), vTap = $('cVidTap'); let vidOn = VSRC.length === 6;
 if (!vidOn) $('cView').hidden = true;
-function playVid() { vTap.hidden = true; const p = vid.play(); if (p) p.catch(() => { if (vidOn && state.mode === 'cabin') vTap.hidden = false; }); }
+function playVid() { vTap.hidden = true; const src = vid.src, p = vid.play(); if (p) p.catch(() => { if (vidOn && state.mode === 'cabin' && vid.src === src) vTap.hidden = false; }); }
 function showVid() {
   $('cabin').classList.toggle('vid', vidOn); vid.hidden = !vidOn; $('cLbl').hidden = vidOn; $('cPoints').hidden = vidOn || !showLbl;
   $('cView').setAttribute('aria-pressed', vidOn);
@@ -195,7 +195,12 @@ vid.onended = () => { if (auto && vidOn) go(step + 1); };
 vid.onerror = () => { if (!vidOn) return; vidOn = false; showVid(); toast('情景视频无法播放，已切换到 3D 舱内'); };
 vTap.onclick = playVid;
 $('cView').onclick = () => { vidOn = !vidOn; stepT = 0; showVid(); };
-document.addEventListener('visibilitychange', () => { if (state.mode !== 'cabin' || !vidOn) return; if (document.hidden) vid.pause(); else playVid(); });
+let scoreWas = false;
+addEventListener('visibilitychange', () => { // 捕获阶段，先于原页面暂停伴奏的处理
+  if (state.mode !== 'cabin') return;
+  if (document.hidden) { scoreWas = state.playing; if (vidOn) vid.pause(); }
+  else { if (scoreWas && !state.playing) playToggle(); if (vidOn) playVid(); }
+}, true);
 STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${i + 1}</b>${s.key}`; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { setAuto(false); go(i); }; bar.appendChild(b); });
 function go(i) {
   step = (i + 6) % 6; stepT = 0; const s = STEPS[step];
@@ -241,7 +246,10 @@ window.cabinExit = () => {
 /* ---------- 每帧 ---------- */
 let tAll = 0;
 window.cabinFrame = (time, dt) => {
-  tAll += dt; stepT += dt; if (auto && (vidOn ? stepT > (vid.duration || 5) + 2.5 : stepT > STEP_SEC)) go(step + 1); // 视频卡住时也照样往下走
+  tAll += dt; stepT += dt;
+  if (vidOn && (vid.paused || !vTap.hidden)) stepT = Math.min(stepT, 0.5); // 等用户点按时不计时
+  if (auto && (vidOn ? stepT > (vid.duration || 5) + 2.5 : stepT > STEP_SEC)) go(step + 1); // 视频卡住时也照样往下走
+  if (vidOn) { snap = 2; return; } // 视频模式下 3D 被磨砂层盖住，不再计算和绘制
   const k = snap > 0 ? 1 : 1 - Math.pow(0.02, dt); if (snap > 0) snap--;
   const wide = W > 1060; ccam.aspect = W / H; if (wide) ccam.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); else ccam.setViewOffset(W, H, 0, Math.round(H * 0.16), W, H);
   ccam.fov = wide ? 40 : 52; ccam.updateProjectionMatrix();
