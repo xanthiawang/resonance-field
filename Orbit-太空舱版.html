@@ -4984,7 +4984,7 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
   bu.quaternion.copy(f.rest[up]); bf.quaternion.copy(f.rest[fore]); bh.quaternion.copy(f.rest[hand]); bu.updateWorldMatrix(true, true);
   bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = 0.15;
-  dd.copy(dn).addScaledVector(fw, 0.1).addScaledVector(sd, 0.06 * sg).normalize();
+  dd.copy(dn).addScaledVector(fw, 0.1 + (f.swing || 0) * (side === 'R' ? 1 : 0.7)).addScaledVector(sd, 0.06 * sg).normalize();
   if (!target || amt < 0.03) { aimBone(f, up, fore, dd); dd.addScaledVector(fw, 0.18).normalize(); aimBone(f, fore, hand, dd); return; } // 放松下垂，小臂略向前
   gl.copy(p0).addScaledVector(dd, (l1 + l2) * 0.97);
   if (target && amt > 0.02) { nn.copy(target).sub(p0).normalize(); ep.copy(target).addScaledVector(nn, -HAND); gl.lerp(ep, Math.min(1, amt)); }
@@ -5002,14 +5002,27 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
     qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
   }
 }
-function floatLegs(f, t, idx, c) { // c 为下蹲程度
-  const w = REDUCED ? 0 : Math.sin(t * 0.7 + idx * 1.7) * 0.03;
+function floatLegs(f, t, idx, c, tr) { // c 下蹲程度，tr 移动时腿向后拖的程度
+  const w = REDUCED ? 0 : Math.sin(t * 0.7 + idx * 1.7) * 0.03 + Math.sin(t * 0.29 + idx) * 0.02;
   [['Left', 1, 0.04, 0.1], ['Right', -1, -0.04, 0.22]].forEach(([Sd, sg, a, b]) => {
-    dd.copy(dn).addScaledVector(fw, a + w + c * 0.9).addScaledVector(sd, 0.04 * sg).normalize(); aimBone(f, Sd + 'UpLeg', Sd + 'Leg', dd);
-    dd.copy(dn).addScaledVector(fw, -(b + w + c * 1.0)).normalize(); aimBone(f, Sd + 'Leg', Sd + 'Foot', dd);
-    dd.copy(fw).addScaledVector(dn, 0.85).addScaledVector(sd, 0.12 * sg).normalize(); aimBone(f, Sd + 'Foot', Sd + 'ToeBase', dd);
+    dd.copy(dn).addScaledVector(fw, a + w * sg + c * 0.9 - tr * 0.5).addScaledVector(sd, 0.04 * sg).normalize(); aimBone(f, Sd + 'UpLeg', Sd + 'Leg', dd);
+    dd.copy(dn).addScaledVector(fw, -(b + w + c * 1.0 + tr * 0.8)).normalize(); aimBone(f, Sd + 'Leg', Sd + 'Foot', dd);
+    dd.copy(fw).addScaledVector(dn, 0.85 + tr).addScaledVector(sd, 0.12 * sg).normalize(); aimBone(f, Sd + 'Foot', Sd + 'ToeBase', dd);
   });
 }
+const depth = o => { let n = 0; while (o.parent) { o = o.parent; n++; } return n; };
+function spine(f, lean, side) { // 脊柱分两段弯：前倾与左右摆
+  if (!f.chain) f.chain = ['Spine', 'Spine01', 'Spine02'].filter(k => f.bones[k]).sort((a, b) => depth(f.bones[a]) - depth(f.bones[b])).concat('neck');
+  const c = f.chain; if (c.length < 4) return;
+  dd.copy(dn).negate().addScaledVector(fw, lean * 0.5).addScaledVector(sd, side * 0.5).normalize(); aimBone(f, c[1], c[2], dd);
+  dd.copy(dn).negate().addScaledVector(fw, lean).addScaledVector(sd, side).normalize(); aimBone(f, c[2], c[3], dd);
+}
+function headLook(f, target, amt) { // 头转向注视点，角度有上限
+  const bn = f.bones.Head; if (!bn) return; bn.quaternion.copy(f.rest.Head); bn.updateWorldMatrix(true, false); bn.getWorldPosition(p0);
+  d1.copy(target).sub(p0).normalize(); if (d1.dot(fw) < 0.25) d1.lerp(fw, 0.6).normalize(); d1.lerp(fw, 1 - amt).normalize();
+  qa.setFromUnitVectors(fw, d1); bn.parent.getWorldQuaternion(qp); qi.copy(qp).invert(); bn.quaternion.copy(qi).multiply(qa).multiply(qp).multiply(f.rest.Head);
+}
+const tw1 = V(), tw2 = V(), lk = V();
 
 /* ---------- 采样光点 ---------- */
 function stream(color, n, size) {
@@ -5085,24 +5098,54 @@ window.cabinFrame = (time, dt) => {
 
   body.updateMatrixWorld(true);
   let next = -1; if (step === 3) { const now = Math.floor(elapsed / beat); for (let j = 1; j <= 8; j++) { const kk = score[0][(now + j) % 64]; if (kk !== -1) { next = kk; break; } } }
+  const d = Math.min(dt, 0.05), drift = REDUCED ? 0 : 1, groove = Math.sin(elapsed / (beat * 8) * Math.PI * 2);
   [['me', me], ['fa', fa], ['fb', fb]].forEach(([n, f], idx) => {
-    const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p; if (!p) { const q = ENTRY[n]; f.g.position.set(q[0], HIP + q[1], q[2]); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); return; }
-    const bob = REDUCED ? 0 : Math.sin(tAll * 0.9 + idx * 2) * 0.025;
-    f.g.position.x = lerp(f.g.position.x, p[0], k); f.g.position.y = lerp(f.g.position.y, HIP + p[1] + bob, k); f.g.position.z = lerp(f.g.position.z, p[2], k);
-    f.g.rotation.order = 'YXZ'; const yaw = p[6] == null ? Math.atan2(C.x - f.g.position.x, C.z + 0.12 - f.g.position.z) : p[6];
-    f.g.rotation.y = lerp(f.g.rotation.y, yaw, k); f.g.rotation.z = lerp(f.g.rotation.z, p[3], k); f.g.rotation.x = lerp(f.g.rotation.x, p[8], k);
+    const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p;
+    if (!f.vel) { f.vel = V(); f.pos = f.g.position.clone(); f.look = V(); f.tgt = [null, null]; }
+    if (!p) { const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
+    const inv = Math.abs(p[3]) > 1, me1 = n === 'me';
+    /* 位置：弹簧驱动，有加减速和轻微回弹 */
+    const K = me1 ? 26 : 15, Cd = me1 ? 8.5 : 6.2; v3.set(p[0], HIP + p[1], p[2]);
+    if (k === 1) { f.pos.copy(v3); f.vel.set(0, 0, 0); } else { f.vel.addScaledVector(v3.sub(f.pos), K * d).multiplyScalar(Math.max(0, 1 - Cd * d)); f.pos.addScaledVector(f.vel, d); }
+    f.g.position.copy(f.pos); f.g.position.y += (Math.sin(tAll * 0.9 + idx * 2) * 0.022 + Math.sin(tAll * 0.37 + idx) * 0.018) * drift; f.g.position.x += Math.sin(tAll * 0.43 + idx * 1.3) * 0.012 * drift;
+    basis(f); const vf = f.vel.dot(fw), vs = f.vel.dot(sd);
+    const pulse = flashes[ROLE[n]] || 0, playing = step >= 3 && p[5] > 0.5;
+    /* 朝向：随速度前倾侧倾，失重中缓慢漂转，击键时身体轻点 */
+    f.g.rotation.order = 'YXZ'; const yaw = (p[6] == null ? Math.atan2(C.x - f.pos.x, C.z + 0.12 - f.pos.z) : p[6]) + Math.sin(tAll * 0.31 + idx) * 0.04 * drift;
+    f.g.rotation.y = lerp(f.g.rotation.y, yaw, k);
+    f.g.rotation.z = lerp(f.g.rotation.z, p[3] + Math.sin(tAll * 0.45 + idx * 2) * 0.035 * drift - (inv ? 0 : clamp(vs * 0.3, -0.25, 0.25)), k);
+    f.g.rotation.x = lerp(f.g.rotation.x, p[8] + (inv ? 0 : clamp(vf * 0.3, -0.2, 0.26)) + (playing ? pulse * 0.03 : 0), k);
     f.sh.position.x = f.g.position.x; f.sh.position.z = f.g.position.z; f.sh.material.opacity = clamp(1.1 - (f.g.position.y - HIP) * 0.9, 0.2, 1);
     f.arm[0] = lerp(f.arm[0], p[4], k); f.arm[1] = lerp(f.arm[1], p[5], k); f.crouch = lerp(f.crouch || 0, p[7], k);
     if (!f.ready) return;
-    f.g.updateMatrixWorld(true); basis(f); floatLegs(f, tAll, idx, f.crouch);
-    const list = data[ROLE[n]], lim = n === 'me' ? 5 : list.length; let hot = list[n === 'me' ? 2 : n === 'fa' ? 1 : 3];
-    for (let j = 0; j < lim; j++) if (list[j].amt > hot.amt + 0.05) hot = list[j];
-    if (n === 'me' && step === 3 && next >= 0 && next <= 5) hot = list[next];
-    const rest = list[n === 'me' ? 0 : n === 'fa' ? 3 : 1], tap = (1 - flashes[ROLE[n]]) * 0.05;
-    const tR = v3.copy(hot.pos); tR.z = 0.125 + tap; if (n === 'me' && step === 1) tR.set(-0.86, 0.3, 0.125); if (n === 'me' && step === 2) tR.set(-0.27, 0.03, 0.14);
-    const sp = 1 - Math.pow(0.0005, dt);
-    f.aim[1].lerp(body.localToWorld(tR), f.aim[1].lengthSq() ? sp : 1); reachArm(f, 'R', f.arm[1], f.aim[1]);
-    f.aim[0].lerp(body.localToWorld(v3.copy(rest.pos).setZ(0.13)), f.aim[0].lengthSq() ? sp : 1); reachArm(f, 'L', f.arm[0], f.aim[0]);
+    f.g.updateMatrixWorld(true); basis(f);
+    f.swing = (Math.sin(tAll * 1.1 + idx) * 0.05 - clamp(vf * 0.35, -0.3, 0.3)) * drift + (me1 && step === 0 ? flashes[0] * 0.12 : 0);
+    floatLegs(f, tAll, idx, f.crouch + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * 0.45, -0.15, 0.4));
+    spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
+    /* 双手：新亮起的键交给离它近的那只手，手在键之间走弧线，击键时下压 */
+    const list = data[ROLE[n]], lim = me1 ? 5 : list.length;
+    if (!f.tgt[0]) { f.tgt = [list[me1 ? 0 : n === 'fa' ? 3 : 1], list[me1 ? 2 : n === 'fa' ? 1 : 3]]; f.want = null; }
+    let want = null; for (let j = 0; j < lim; j++) if (list[j].amt > 0.6 && (!want || list[j].amt > want.amt)) want = list[j];
+    if (me1 && step === 3 && next >= 0 && next < lim) want = list[next];
+    if (want && want !== f.want && want !== f.tgt[0] && want !== f.tgt[1]) {
+      body.localToWorld(tw1.copy(want.pos)); const dL = f.arm[0] > 0.5 ? f.aim[0].distanceTo(tw1) : 1e9, dR = f.arm[1] > 0.5 ? f.aim[1].distanceTo(tw1) : 1e9; f.tgt[dL < dR ? 0 : 1] = want;
+    }
+    f.want = want;
+    const sp = 1 - Math.pow(0.0004, d);
+    [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
+      const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
+      if (me1 && j === 1 && step === 1) tw1.set(-0.86, 0.3, 0.125); if (me1 && j === 1 && step === 2) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004);
+      body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
+      const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * 0.6);
+      reachArm(f, side, f.arm[j], tw2);
+    });
+    /* 视线：看自己要按的位置，合奏时偶尔看同伴，最后看向舷窗 */
+    lk.copy(f.arm[1] > 0.5 ? f.aim[1] : C);
+    if (me1 && step === 4 && Math.sin(tAll * 0.8) > 0.45 && fa.ready) fa.bones.Head.getWorldPosition(lk);
+    if (n === 'fa' && Math.sin(tAll * 0.7 + 2) > 0.5 && me.ready) me.bones.Head.getWorldPosition(lk);
+    if (me1 && step === 5 && stepT > 0.9) lk.copy(WIN);
+    if (!f.look.lengthSq() || k === 1) f.look.copy(lk); else f.look.lerp(lk, 1 - Math.pow(0.02, d));
+    lk.copy(f.look).addScaledVector(dn, playing ? pulse * 0.12 : (me1 && step === 0 ? flashes[0] * 0.1 : 0)); headLook(f, lk, 0.4);
   });
 
   /* 辅助演奏：提前亮起下一枚琴键 */
