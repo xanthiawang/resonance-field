@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>共振场 RESONANCE FIELD · 云起号 02 舱</title>
+<meta name="description" content="面向太空酒店旅客的音乐演奏装置，舱内 3D 交互演示。课程概念设计，人物与情境为虚构。">
+<link rel="stylesheet" href="site.css?v=3">
+<style>
+body{overflow:hidden;background:#0b0f18}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#c:active{cursor:grabbing}
+.vig{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(10,14,26,.38) 100%),linear-gradient(rgba(10,14,26,.22),rgba(10,14,26,0) 16%,rgba(10,14,26,0) 78%,rgba(10,14,26,.3))}
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);border:1px solid rgba(255,255,255,.72);box-shadow:var(--shadow)}
+.panel{position:fixed;right:24px;top:84px;width:348px;border-radius:22px;padding:20px 22px 16px;z-index:10}
+.panel .no{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:3px;color:var(--mut);font-weight:700}
+.panel .no b{font-family:"Futura","Avenir Next",sans-serif;font-size:30px;color:var(--ink);letter-spacing:0;line-height:1}
+.prog{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);border-radius:2px;transition:width .5s}
+.panel h2{font-family:"Songti SC","STSong",serif;font-weight:900;font-size:30px;margin-top:10px;letter-spacing:3px}
+.panel .lead{font-size:14.5px;line-height:1.75;color:#333b50;margin-top:6px}
+.row{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;display:grid;grid-template-columns:64px 1fr;gap:10px}
+.row h4{font-size:12px;letter-spacing:1px;color:var(--mut);font-weight:700;padding-top:2px}
+.row p{font-size:13.5px;line-height:1.65}
+.mods{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.mod{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:#8a90a0;font-weight:600}
+.mod.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.note{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.6}
+.note b{color:#8a5a10;background:rgba(201,138,43,.16);padding:1px 6px;border-radius:4px;margin-right:6px;font-weight:700}
+.steps{position:fixed;left:24px;right:396px;bottom:22px;border-radius:20px;padding:8px;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;z-index:10}
+.st{position:relative;background:transparent;border:0;border-radius:14px;padding:10px 12px 10px 46px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit;transition:background .25s}
+.st:hover{background:rgba(255,255,255,.5)}
+.st i{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1.5px solid rgba(22,28,44,.35);font-style:normal;font-family:"Futura","Avenir Next",sans-serif;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;color:var(--mut)}
+.st b{display:block;font-size:10.5px;letter-spacing:2px;color:var(--mut);font-weight:600}
+.st span{font-size:15px;font-weight:800;letter-spacing:1px}
+.st.on{background:var(--ink);color:#fff}.st.on b{color:rgba(255,255,255,.6)}.st.on i{border-color:#fff;color:var(--ink);background:#fff}
+.st.done i{background:var(--ink);border-color:var(--ink);color:#fff}
+.tools{position:fixed;left:24px;top:84px;display:flex;flex-direction:column;gap:8px;z-index:10}
+.btn{display:flex;align-items:center;gap:9px;border-radius:999px;padding:9px 16px 9px 12px;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:transform .15s}
+.btn:hover{transform:translateX(2px)}
+.btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{position:fixed;left:24px;bottom:104px;font-size:12px;color:rgba(255,255,255,.82);z-index:10;line-height:1.7;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);border-radius:999px;padding:8px 18px;font-size:13.5px;font-weight:600;z-index:15;opacity:0;transition:opacity .3s;pointer-events:none}
+.lbl{position:fixed;z-index:8;font-size:12px;font-weight:600;padding:4px 10px 4px 20px;border-radius:999px;background:rgba(255,252,247,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.8);transform:translate(-50%,-150%);white-space:nowrap;pointer-events:none;color:var(--ink);box-shadow:0 6px 18px rgba(20,28,50,.18)}
+.lbl::before{content:"";position:absolute;left:8px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--c,#8a90a0)}
+.lbl::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:16px;background:rgba(255,255,255,.75)}
+#load{position:fixed;inset:0;z-index:50;background:#0b0f18;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s}
+#load .ring{width:74px;height:74px;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:#fff;animation:sp 1.1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#load h1{font-family:"Songti SC","STSong",serif;font-weight:900;font-size:40px;letter-spacing:10px;margin-top:28px}
+#load p{font-size:13px;letter-spacing:4px;color:rgba(255,255,255,.6);margin-top:10px}
+#load .bar{width:240px;height:2px;background:rgba(255,255,255,.15);margin-top:24px}#load .bar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+@media(max-width:1100px){.panel{width:300px}.steps{right:344px}.st b{display:none}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="vig"></div>
+<div id="load"><div class="ring"></div><h1>共振场</h1><p>RESONANCE FIELD · 正在进入云起号 02 舱</p><div class="bar"><i id="loadBar"></i></div></div>
+<div class="top">
+  <div class="brand"><i></i><b>共振场</b>RESONANCE FIELD · 云起号 02 舱</div>
+  <div class="nav"><a class="on" href="index.html">舱内演示</a><a href="persona.html">用户画像</a><a href="journey.html">用户旅程</a></div>
+</div>
+
+<div class="tools">
+  <button class="btn glass" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zM17 9a4 4 0 010 6"/></svg><span>开启声音</span></button>
+  <button class="btn glass" id="bAuto"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7V5z"/></svg><span>自动播放六步</span></button>
+  <button class="btn glass" id="bLabel"><svg viewBox="0 0 24 24"><path d="M4 7h10l5 5-5 5H4V7z"/></svg><span>隐藏标注</span></button>
+  <button class="btn glass" id="bView"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2M20 4v4h-4"/></svg><span>环绕视角</span></button>
+</div>
+<div class="hint">拖动旋转 · 滚轮缩放 · 点琴弦和触垫可以发声 · 方向键切换步骤</div>
+<div class="toast glass" id="toast"></div>
+
+<div class="panel glass">
+  <div class="no"><b id="pNo"></b><span>/ 06</span><div class="prog"><i id="pProg"></i></div></div>
+  <h2 id="pTitle"></h2>
+  <div class="lead" id="pLead"></div>
+  <div class="row"><h4>用户动作</h4><p id="pUser"></p></div>
+  <div class="row"><h4>产品反馈</h4><p id="pProd"></p></div>
+  <div class="row"><h4>酒店服务</h4><p id="pServ"></p></div>
+  <div class="mods" id="pMods"></div>
+  <div class="note" id="pNote"></div>
+</div>
+
+<div class="steps glass" id="steps"></div>
+<div id="labels"></div>
+
+<script src="lib/three147.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="scene.js?v=3"></script>
+</body></html>
