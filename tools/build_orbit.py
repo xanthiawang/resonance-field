@@ -43,7 +43,10 @@ i = html.rfind('</style>'); html = html[:i] + '\n' + rd('src/cabin.css') + html[
 patch('<title>Orbit 01 · 轨道合奏盘 | Space Band</title>', '<title>Orbit 01 · 轨道合奏盘与太空舱 | Space Band</title>')
 
 # 3. 资源与脚本
-assets = "window.CABIN={" + ",".join([f"pano:'{uri('build/embed/pano.jpg')}'", f"front:'{uri('build/embed/front.jpg')}'"] + [f"{n}:'{b64(f'build/embed/{n}.glb')}'" for n in ('linche', 'zhoulan', 'chenyuan')]) + "};"
+import json as _json
+anim = {'linche': {'float': 'linche_float', 'listen': 'linche_listen'}, 'zhoulan': {'float': 'zhoulan_float', 'wave': 'zhoulan_wave'}, 'chenyuan': {'float': 'chenyuan_float'}}
+anim_js = "anim:" + _json.dumps({k: {n: _json.loads(rd(f'build/embed/anim_{f}.json')) for n, f in v.items()} for k, v in anim.items()}, separators=(',', ':'))
+assets = "window.CABIN={" + ",".join([anim_js, f"pano:'{uri('build/embed/pano.jpg')}'", f"front:'{uri('build/embed/front.jpg')}'"] + [f"{n}:'{b64(f'build/embed/{n}.glb')}'" for n in ('linche', 'zhoulan', 'chenyuan')]) + "};"
 i = html.rfind('</body>')
 html = html[:i] + '<script>' + rd('lib/GLTFLoader.js') + '</script>\n<script>' + assets + '</script>\n<script>' + rd('src/cabin.js') + '</script>\n' + html[i:]
 for out in ('Orbit-太空舱版.html', 'index.html'):

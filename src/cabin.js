@@ -72,6 +72,13 @@ function figure(key) {
       const a = V(), b = V(); f.bones[fo].getWorldPosition(a); f.bones[ha].getWorldPosition(b); const ax = b.sub(a).normalize();
       const n = V(-sg, 0, 0); n.addScaledVector(ax, -n.dot(ax)).normalize(); const q = new T.Quaternion(); f.bones[ha].getWorldQuaternion(q); f.palm[sd2] = n.applyQuaternion(q.invert());
     });
+    /* Meshy 动作库的片段：只取骨骼旋转，髋部位置由程序控制 */
+    f.mixer = new T.AnimationMixer(m); f.act = {}; f.w = {};
+    Object.entries((CABIN.anim || {})[key] || {}).forEach(([nm, a]) => {
+      const times = Array.from({ length: a.n }, (_, i) => a.dur * i / (a.n - 1)), tr = [];
+      Object.entries(a.tracks).forEach(([bone, vals]) => { if (f.bones[bone]) tr.push(new T.QuaternionKeyframeTrack(bone + '.quaternion', times, vals)); });
+      const act = f.mixer.clipAction(new T.AnimationClip(nm, a.dur, tr)); act.play(); act.setEffectiveWeight(0); act.time = Math.random() * a.dur; f.act[nm] = act; f.w[nm] = 0;
+    });
     f.ready = true; loaded++;
   }, e => console.error('人物模型解析失败', key, e));
   return f;
@@ -80,8 +87,8 @@ const me = figure('linche'), fa = figure('zhoulan'), fb = figure('chenyuan');
 const HIP = FLOOR + 0.98; // 站立时髋部高度
 /* 每步 [x, 髋高偏移, z, 侧倾, 左臂, 右臂] */
 const POSE = {
-  me: [[-1.75, 0.03, -2.5, 0, 0, 0, null, 0, 0.03], [-0.74, 0.02, -1.93, 0, 0, 1, null, 0, 0.1], [-0.7, 0.0, -1.9, 0, 0, 1, null, 0, 0.2], [-0.74, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.74, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.76, 0.01, -1.93, 0, 0, 1, null, 0.03, 0.1]],
-  fa: [null, null, null, null, [0.76, 0.03, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.78, 0.04, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  me: [[-1.75, 0.03, -2.5, 0, 0, 0, null, 0, 0.03], [-0.84, 0.02, -1.93, 0, 0, 1, null, 0, 0.1], [-0.8, 0.0, -1.9, 0, 0, 1, null, 0, 0.2], [-0.84, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.84, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.86, 0.01, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  fa: [null, null, null, [1.75, 0.04, -2.35, 0, 0, 0, -0.9, 0, 0.02], [0.86, 0.03, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.88, 0.04, -1.93, 0, 0, 1, null, 0.03, 0.1]],
   fb: [null, null, null, null, [0.3, 1.13, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 1, 1, Math.PI, 0, 0]],
 };
 const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
@@ -100,6 +107,7 @@ function basis(f) { f.g.getWorldQuaternion(qa); fw.set(0, 0, 1).applyQuaternion(
 const gl = V(), ep = V(), nn = V(), pl = V();
 function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、腕三点确定后，指尖落在目标上
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
+  if (f.act && f.act.float && (!target || amt < 0.03)) return; // 放松时交给动作片段
   bu.quaternion.copy(f.rest[up]); bf.quaternion.copy(f.rest[fore]); bh.quaternion.copy(f.rest[hand]); bu.updateWorldMatrix(true, true);
   bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = 0.15;
   dd.copy(dn).addScaledVector(fw, 0.1 + (f.swing || 0) * (side === 'R' ? 1 : 0.7)).addScaledVector(sd, 0.06 * sg).normalize();
@@ -182,7 +190,7 @@ document.querySelectorAll('dialog.sheet').forEach(d => { d.addEventListener('cli
 
 const LBL = [ // 锚在头部骨骼上，off 是世界坐标里的偏移
   { f: me, off: [-0.02, 0.3], t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true },
-  { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 4 },
+  { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 3 },
   { f: fb, off: [-0.5, 0.3], offDive: [-0.62, 0.36], t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 4 },
   { o: holder, off: [0, S * 1.04], t: 'Orbit 01 · 轨道合奏盘', c: '#12192b', on: () => step === 0 || step === 5 && false },
 ];
@@ -232,14 +240,16 @@ window.cabinFrame = (time, dt) => {
     f.g.rotation.order = 'YXZ'; const yaw = (p[6] == null ? Math.atan2(C.x - f.pos.x, C.z + 0.12 - f.pos.z) : p[6]) + Math.sin(tAll * 0.31 + idx) * 0.04 * drift;
     f.g.rotation.y = lerp(f.g.rotation.y, yaw, k);
     f.g.rotation.z = lerp(f.g.rotation.z, p[3] + Math.sin(tAll * 0.45 + idx * 2) * 0.035 * drift - (inv ? 0 : clamp(vs * 0.3, -0.25, 0.25)), k);
-    f.g.rotation.x = lerp(f.g.rotation.x, p[8] + (inv ? 0 : clamp(vf * 0.3, -0.2, 0.26)) + (playing ? pulse * 0.03 : 0), k);
+    f.g.rotation.x = lerp(f.g.rotation.x, p[8] - (f.w && f.w.float ? f.w.float * (inv ? 0.25 : 0.5) : 0) + (inv ? 0 : clamp(vf * 0.3, -0.2, 0.26)) + (playing ? pulse * 0.03 : 0), k);
     f.sh.position.x = f.g.position.x; f.sh.position.z = f.g.position.z; f.sh.material.opacity = clamp(1.1 - (f.g.position.y - HIP) * 0.9, 0.2, 1);
     f.arm[0] = lerp(f.arm[0], p[4], k); f.arm[1] = lerp(f.arm[1], p[5], k); f.crouch = lerp(f.crouch || 0, p[7], k);
     if (!f.ready) return;
+    const clip = f.act && f.act.float ? (me1 && step === 0 && f.act.listen ? 'listen' : n === 'fa' && step === 3 && f.act.wave ? 'wave' : 'float') : null;
+    if (clip) { for (const nm in f.act) { f.w[nm] = k === 1 ? +(nm === clip) : lerp(f.w[nm], +(nm === clip), 1 - Math.pow(0.03, d)); f.act[nm].setEffectiveWeight(f.w[nm]); } f.mixer.update(REDUCED ? 0 : d); }
     f.g.updateMatrixWorld(true); basis(f);
     f.swing = (Math.sin(tAll * 1.1 + idx) * 0.05 - clamp(vf * 0.35, -0.3, 0.3)) * drift + (me1 && step === 0 ? flashes[0] * 0.12 : 0);
-    floatLegs(f, tAll, idx, f.crouch + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * 0.45, -0.15, 0.4));
-    spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
+    if (!clip) floatLegs(f, tAll, idx, f.crouch + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * 0.45, -0.15, 0.4));
+    if (!clip) spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
     /* 双手：新亮起的键交给离它近的那只手，手在键之间走弧线，击键时下压 */
     const list = data[ROLE[n]], lim = me1 ? 5 : list.length;
     if (!f.tgt[0]) { f.tgt = [list[me1 ? 0 : n === 'fa' ? 3 : 1], list[me1 ? 2 : n === 'fa' ? 1 : 3]]; f.want = null; }
@@ -263,7 +273,7 @@ window.cabinFrame = (time, dt) => {
     if (n === 'fa' && Math.sin(tAll * 0.7 + 2) > 0.5 && me.ready) me.bones.Head.getWorldPosition(lk);
     if (me1 && step === 5 && stepT > 0.9) lk.copy(WIN);
     if (!f.look.lengthSq() || k === 1) f.look.copy(lk); else f.look.lerp(lk, 1 - Math.pow(0.02, d));
-    lk.copy(f.look).addScaledVector(dn, playing ? pulse * 0.12 : (me1 && step === 0 ? flashes[0] * 0.1 : 0)); headLook(f, lk, 0.4);
+    lk.copy(f.look).addScaledVector(dn, playing ? pulse * 0.12 : (me1 && step === 0 ? flashes[0] * 0.1 : 0)); if (!clip || f.arm[1] > 0.5 || (me1 && step === 5)) headLook(f, lk, 0.4);
   });
 
   /* 辅助演奏：提前亮起下一枚琴键 */
