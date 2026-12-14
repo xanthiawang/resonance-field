@@ -187,11 +187,15 @@ function playVid() { vTap.hidden = true; const src = vid.src, p = vid.play(); if
 function showVid() {
   $('cabin').classList.toggle('vid', vidOn); vid.hidden = !vidOn; $('cLbl').hidden = vidOn; $('cPoints').hidden = vidOn || !showLbl;
   $('cView').setAttribute('aria-pressed', vidOn);
+  vCap.hidden = true;
   if (!vidOn) { vid.pause(); vTap.hidden = true; return; }
   if (vid.dataset.s !== String(step)) { vid.src = vurl(step); vid.dataset.s = step; }
   vid.loop = !auto; vid.currentTime = 0; playVid();
 }
 vid.onended = () => { if (auto && vidOn) go(step + 1); };
+/* 第 6 步：手环点按（约 2.5 秒）后补一行保存提示，视频里只有进度条、没有对勾 */
+const vCap = $('cVidCap');
+vid.ontimeupdate = () => { vCap.hidden = !(vidOn && step === 5 && vid.currentTime > 2.6); };
 vid.onerror = () => { if (!vidOn) return; vidOn = false; showVid(); toast('情景视频无法播放，已切换到 3D 舱内'); };
 vTap.onclick = playVid;
 $('cView').onclick = () => { vidOn = !vidOn; stepT = 0; showVid(); };
