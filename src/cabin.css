@@ -1,0 +1,87 @@
+/* 太空舱模式：沿用 Orbit 01 的墨色、蓝色与胶囊控件 */
+#cabin{display:none;position:absolute;inset:0;z-index:4;pointer-events:none}
+.cabin #cabin{display:block}
+.cabin #ensemble,.cabin #photo,.cabin #studio:before{display:none!important}
+#cabin button,#cabin a,#cStory{pointer-events:auto}
+#cWash{position:absolute;inset:0;background:linear-gradient(90deg,#f3f5fbf7 0%,#f3f5fbeb 24%,#f3f5fb00 44%),linear-gradient(#eef1f8b3,#eef1f800 15%,#eef1f800 78%,#0c14264d)}
+#cStory{position:absolute;top:48%;left:calc(var(--gutter) + .6vw);width:min(29vw,430px);transform:translateY(-50%)}
+#cStory .tagline{display:flex;align-items:center;gap:13px;font:600 clamp(10px,.82vw,14px) Arial,sans-serif;color:var(--blue);letter-spacing:.19em}
+#cStory .tagline:before{content:'';width:clamp(22px,2.2vw,44px);height:2px;background:currentColor}
+#cHero{display:flex;align-items:flex-start;margin-top:clamp(12px,2vh,24px)}
+#cTitle{font:650 clamp(42px,min(5vw,9.6vh),88px)/1.05 "Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;letter-spacing:.012em;margin:0;display:block}
+#cNum{font:500 clamp(16px,1.5vw,26px) Arial,sans-serif;color:var(--blue);margin:.4em 0 0 .5em}
+#cLead{margin-top:clamp(12px,2vh,22px);color:#3d4960;font-size:clamp(14.5px,1.05vw,18px);line-height:1.85;letter-spacing:.02em;text-wrap:pretty;max-width:24em}
+#cStory dl{margin:clamp(14px,2.2vh,24px) 0 0;border-top:1px solid #12192b1f}
+#cStory dl div{display:grid;grid-template-columns:5.2em 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #12192b1f}
+#cStory dt{font-size:12.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);padding-top:2px}
+#cStory dd{margin:0;font-size:14px;line-height:1.7;color:#222b3f}
+#cMods{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+#cMods span{font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:30px;border:1px solid #12192b2b;color:#727d93;transition:background .3s,color .3s,border-color .3s}
+#cMods span.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#cNote{margin-top:12px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.cchip{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:20px;margin-right:6px;background:#b9770f24;color:#774804}
+#cLinks{display:flex;gap:8px;margin-top:16px}
+#cLinks button{height:38px;padding:0 16px;border-radius:30px;font-size:13px;font-weight:600;color:var(--ink);background:#fff;border:1px solid #12192b1f;box-shadow:var(--shadow)}
+#cLinks button:hover{color:var(--blue);border-color:var(--blue)}
+#cPoints{position:absolute;inset:0}
+.cpt{position:absolute;translate:-50% calc(-100% - 20px);display:flex;align-items:center;gap:8px;height:34px;padding:0 13px;font-size:13px;font-weight:600;white-space:nowrap;border-radius:40px;background:#ffffffeb;border:1px solid #fff;box-shadow:var(--shadow)}
+.cpt:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c,var(--blue))}
+.cpt:after{content:'';position:absolute;left:50%;top:100%;width:1px;height:16px;background:#ffffffe0}
+#cBar{position:absolute;left:50%;bottom:var(--head);translate:-50% 0;display:flex;align-items:center;gap:16px;box-shadow:0 15px 34px #080e2433;background:#0e172df2;color:#fff;border-radius:22px;padding:13px 18px 16px;overflow:hidden;max-width:calc(100vw - 2*var(--gutter) - 190px)}
+#cPlay{background:#fff;color:#101829;width:43px;height:43px;border-radius:50%;flex:none}
+#cPlay svg{width:18px;height:18px}
+#cPlay:hover{color:var(--blue)}
+#cBar .trackTitle{display:flex;flex-direction:column;gap:4px;min-width:92px;font-size:15px;font-weight:600;white-space:nowrap}
+#cBar .trackTitle small{font:11px Arial;letter-spacing:.13em;color:#c6cfde}
+#cSteps{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none}
+#cSteps::-webkit-scrollbar{display:none}
+#cSteps button{gap:9px;border-radius:12px;background:#ffffff10;font-size:14px;padding:0 14px 0 10px;height:44px;white-space:nowrap;font-weight:500;flex:none}
+#cSteps button:hover{background:#ffffff22}
+#cSteps button b{font:600 12px Arial,sans-serif;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;color:#c6cfde}
+#cSteps button[aria-pressed=true]{background:#fff;color:#101829}
+#cSteps button[aria-pressed=true] b{background:var(--blue);color:#fff}
+#cSeek{position:absolute;bottom:0;left:2%;width:96%;height:3px;background:#ffffff1a}
+#cSeek div{height:100%;width:100%;transform-origin:left;transform:scaleX(.166);background:#84aaff;transition:transform .5s cubic-bezier(.16,1,.3,1)}
+#cLbl{position:absolute;left:var(--gutter);bottom:calc(var(--head) + 14px);gap:10px;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 10px #0b1226b3}
+#cLbl i{width:38px;height:22px;border-radius:20px;background:#ffffff59;position:relative;transition:background .25s}
+#cLbl i:after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:translate .25s}
+#cLbl[aria-pressed=true] i{background:var(--blue)}#cLbl[aria-pressed=true] i:after{translate:16px 0}
+.cabin #controls{background:#ffffffd9}
+/* 用户画像与旅程：整页抽屉 */
+dialog.sheet{width:min(1180px,94vw);max-height:90dvh;border:0;border-radius:26px;padding:0;color:var(--ink);background:#f4f6fb;box-shadow:0 30px 80px #0a122840;overflow:auto}
+dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
+.sheet header{position:sticky;top:0;height:auto;padding:22px 30px 14px;background:#f4f6fbf2;z-index:2;pointer-events:auto;align-items:flex-start}
+.sheet h3{margin:6px 0 0;font:650 clamp(24px,2.6vw,36px)/1.2 "Segoe UI","PingFang SC",Arial,sans-serif}
+.sheet header p{margin-top:6px;font-size:13.5px;color:var(--muted)}
+.sheet .x{width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid #12192b1f;flex:none}
+.sheet .x:hover{color:var(--blue)}
+.sheet .pad{padding:6px 30px 30px}
+.sheet .cap{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:16px}
+.pgrid{display:grid;grid-template-columns:260px 1fr 1fr;gap:16px}
+.pwho{grid-row:span 3;background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+.pwho img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:#fff}
+.pwho div{padding:16px 18px 20px}.pwho b{font-size:26px;letter-spacing:.06em}.pwho small{display:block;font:600 11px Arial;letter-spacing:.16em;color:var(--blue);margin-top:2px}
+.pwho p{font-size:13.5px;line-height:1.75;color:#3d4960;margin-top:8px}
+.pwho q{display:block;quotes:none;margin-top:12px;font-size:15px;font-weight:600;line-height:1.65}
+.pbox{background:#fff;border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
+.pbox h4{margin:0 0 6px;font:700 11.5px Arial,"PingFang SC",sans-serif;letter-spacing:.14em;color:var(--blue)}
+.pbox ul{list-style:none;margin:0;padding:0}.pbox li{font-size:14px;line-height:1.6;padding:7px 0;border-bottom:1px solid #12192b14}.pbox li:last-child{border:0}
+.pbox.wide2{grid-column:span 2}
+.pmap{display:grid;grid-template-columns:7.5em 1fr;gap:4px 14px;font-size:14px;line-height:1.65}.pmap b{color:var(--blue)}
+.jwrap{overflow-x:auto}
+.jgrid{display:grid;grid-template-columns:92px repeat(6,minmax(150px,1fr));gap:6px;min-width:1060px}
+.jgrid .rl{background:var(--ink);color:#fff;border-radius:12px;padding:10px;font-size:12.5px;font-weight:700;letter-spacing:.08em;display:flex;align-items:center}
+.jgrid .c{background:#fff;border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.6}
+.jgrid .th{padding:0;overflow:hidden}.jgrid .th img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#dfe5f0}.jgrid .th div{padding:7px 11px;font-size:14.5px;font-weight:700}.jgrid .th b{color:var(--blue);font-family:Arial;margin-right:7px}
+.jgrid .pn{color:#8a3d0c}.jgrid .op{background:#284ffd12;color:#152a8a}.jgrid .md{color:var(--blue);font-weight:600}
+.jgrid .emo{grid-column:2 / span 6;background:#fff;border-radius:12px;height:92px;position:relative}
+.jgrid .emo svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:1060px){
+ #cWash{background:linear-gradient(#eef1f899,#eef1f800 15%,#eef1f800 44%,#f3f5fbf7 60%)}
+ #cStory{top:auto;bottom:calc(var(--head) + 78px);left:var(--gutter);right:var(--gutter);width:auto;transform:none;max-height:36dvh;overflow:auto}
+ #cTitle{font-size:clamp(30px,8vw,44px)}#cStory dl div{padding:7px 0}
+ #cBar{max-width:calc(100vw - 2*var(--gutter))}#cBar .trackTitle,#cLbl span,.cabin #controls{display:none}
+ #cLbl{bottom:auto;top:calc(var(--head) + 66px);left:auto;right:var(--gutter)}
+ .pgrid{grid-template-columns:1fr}.pwho{grid-row:auto}.pbox.wide2{grid-column:auto}
+}
+@media(prefers-reduced-motion:reduce){#cabin *{transition-duration:.01ms!important}}

@@ -1,0 +1,39 @@
+<section id="cabin" aria-label="太空舱模式">
+  <div id="cWash"></div>
+  <div id="cPoints"></div>
+  <article id="cStory" aria-live="polite">
+    <div class="tagline">ORBIT 01 · 云起号 02 舱</div>
+    <div id="cHero"><h2 id="cTitle"></h2><span id="cNum"></span></div>
+    <p id="cLead"></p>
+    <dl>
+      <div><dt>用户动作</dt><dd id="cUser"></dd></div>
+      <div><dt>产品反馈</dt><dd id="cProd"></dd></div>
+      <div><dt>酒店服务</dt><dd id="cServ"></dd></div>
+    </dl>
+    <div id="cMods" aria-label="这一步启用的功能模块"></div>
+    <p id="cNote"></p>
+    <div id="cLinks"><button data-sheet="personaSheet">用户画像</button><button data-sheet="journeySheet">用户旅程图</button></div>
+  </article>
+  <div id="cBar">
+    <button id="cPlay" aria-label="自动播放六步" title="自动播放六步"></button>
+    <div class="trackTitle"><b>林澈的十分钟</b><small>六步旅程</small></div>
+    <div id="cSteps" role="group" aria-label="六步旅程"></div>
+    <div id="cSeek"><div></div></div>
+  </div>
+  <button id="cLbl" aria-pressed="true"><span>人物标注</span><i></i></button>
+</section>
+<dialog class="sheet" id="personaSheet" aria-labelledby="pTitle">
+  <header><div><div class="tagline" style="color:var(--blue);font:600 11px Arial;letter-spacing:.19em">PERSONA · 基于 MVP</div><h3 id="pTitle">想加入合奏的短住旅客</h3><p>核心人群是喜欢音乐的太空旅客，付费方是太空酒店平台。</p></div><button class="x" aria-label="关闭">✕</button></header>
+  <div class="pad"><div class="pgrid">
+    <div class="pwho"><img alt="林澈的全身形象" src="@@AVATAR@@"><div><b>林澈</b><small>LIN CHE</small><p>29 岁，杭州，软件工程师。首次太空旅行，独自入住云起号。平时爱听歌，会跟拍，没学过乐器。</p><q>我能跟着敲两下。可琴一递过来，大家就都看着我了。</q></div></div>
+    <div class="pbox"><h4>事实 FACTS</h4><ul><li>行程短，晚餐后到观景活动之间约有 10 分钟空档</li><li>随身有耳机、手机、手表，舱内有客厅音箱</li><li>微重力下要扶稳身体，很难同时腾出双手</li><li>共享舱内噪声需要控制</li></ul></div>
+    <div class="pbox"><h4>行为 BEHAVIOURS</h4><ul><li>听见旅伴演奏会停下来旁听</li><li>指尖在扶手上敲出熟悉的节奏</li><li>旅伴邀请他时摆手婉拒，继续在一旁听</li><li>喜欢拍照录音，想留下旅行纪念</li></ul></div>
+    <div class="pbox"><h4>痛点 PAINS</h4><ul><li>怕弹错音，让旅伴停下来等他</li><li>不知道从哪里开始，也不想当众试音</li><li>怕中途离开扫兴</li><li>普通乐器要练很久，短住期间学不会</li></ul></div>
+    <div class="pbox"><h4>目标 GOALS</h4><ul><li>在观景前的空档学会一小段伴奏</li><li>和新认识的旅伴合奏，不用独奏</li><li>留一段能听出自己节拍的旅行录音</li><li>感到自己和这趟太空旅行有了联系</li></ul></div>
+    <div class="pbox wide2"><h4>需求对应 MVP 四模块</h4><div class="pmap"><b>采样</b><span>把他的心跳和窗外此刻的数据采进来，旋律和这趟旅行有关</span><b>AI 生成音乐</b><span>不用会作曲，合奏盘先给出一段可以跟的旋律</span><b>辅助演奏教学</b><span>亮点提示下一个音，弹错不停，十分钟能上手</span><b>自由演奏</b><span>三个声部各占一区，旅伴各奏一部，他不用独奏</span></div></div>
+  </div><p class="cap">人物沿用组内概念稿的林澈，场景依据课程模型《云起号》02 舱。人物、10 分钟情境与心态句均为设计假设，尚未做旅客访谈。形象图由 AI 生成。</p></div>
+</dialog>
+<dialog class="sheet" id="journeySheet" aria-labelledby="jTitle">
+  <header><div><div class="tagline" style="color:var(--blue);font:600 11px Arial;letter-spacing:.19em">JOURNEY MAP · 基于 MVP</div><h3 id="jTitle">林澈的十分钟</h3><p>云起号 02 舱客厅，晚餐后到观景活动之前。</p></div><button class="x" aria-label="关闭">✕</button></header>
+  <div class="pad"><div class="jwrap">@@JOURNEY@@</div><p class="cap">触点按产品、互动、信息、环境四类填写。情绪曲线是设计推演，没有测量数据；采宇宙具体采什么数据仍待定。</p></div>
+</dialog>
