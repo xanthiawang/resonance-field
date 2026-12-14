@@ -52,16 +52,30 @@ def main():
             size = os.path.getsize(out)
             if (m['w'], m['h']) != (1280, 720) or m['audio'] or not 3.5 <= m['sec'] <= 6.5 or size < 50_000:
                 raise SystemExit(f'第 {k} 段不合格：{m}，{size} 字节')
-            items.append({'step': k, 'file': f'step{k}.mp4', 'bytes': size,
-                          'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
-                          'source': os.path.relpath(s, R),
-                          'source_sha256': hashlib.sha256(open(s, 'rb').read()).hexdigest(),
-                          **m, **meta.get(str(k), {})})
+            computed = {'step': k, 'file': f'step{k}.mp4', 'bytes': size,
+                        'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
+                        'source': os.path.relpath(s, R),
+                        'source_sha256': hashlib.sha256(open(s, 'rb').read()).hexdigest(), **m}
+            extra = {key: v for key, v in meta.get(str(k), {}).items() if key not in computed}  # meta 不能覆盖算出来的字段
+            items.append({**extra, **computed})
             print(f'第 {k} 段 {m["w"]}×{m["h"]} {m["sec"]} 秒 {size // 1024} KB')
-        for it in items:  # 六段都合格，才一起替换
-            os.replace(os.path.join(tmp, it['file']), os.path.join(EMBED, it['file']))
-        with open(MANIFEST, 'w', encoding='utf8') as f:
+        with open(os.path.join(tmp, 'manifest.json'), 'w', encoding='utf8') as f:
             json.dump({'version': version, 'steps': items}, f, ensure_ascii=False, indent=1)
+        # 六段都合格，才一起替换；旧文件先挪进备份，任何一步失败就全部换回去
+        bak = os.path.join(tmp, 'old'); os.makedirs(bak)
+        names = [it['file'] for it in items] + ['steps_manifest.json']
+        moved = []
+        try:
+            for name in names:
+                if os.path.exists(os.path.join(EMBED, name)):
+                    os.replace(os.path.join(EMBED, name), os.path.join(bak, name))
+                moved.append(name)
+                os.replace(os.path.join(tmp, 'manifest.json' if name == 'steps_manifest.json' else name), os.path.join(EMBED, name))
+        except Exception:
+            for name in moved:
+                if os.path.exists(os.path.join(bak, name)):
+                    os.replace(os.path.join(bak, name), os.path.join(EMBED, name))
+            raise
         print('清单已写入', os.path.relpath(MANIFEST, R), '版本', version)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
