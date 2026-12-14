@@ -64,17 +64,20 @@ def main():
         # 六段都合格，才一起替换；旧文件先挪进备份，任何一步失败就全部换回去
         bak = os.path.join(tmp, 'old'); os.makedirs(bak)
         names = [it['file'] for it in items] + ['steps_manifest.json']
-        moved = []
+        moved = []  # 已经动过的目标文件
         try:
             for name in names:
+                moved.append(name)
                 if os.path.exists(os.path.join(EMBED, name)):
                     os.replace(os.path.join(EMBED, name), os.path.join(bak, name))
-                moved.append(name)
                 os.replace(os.path.join(tmp, 'manifest.json' if name == 'steps_manifest.json' else name), os.path.join(EMBED, name))
         except Exception:
             for name in moved:
-                if os.path.exists(os.path.join(bak, name)):
-                    os.replace(os.path.join(bak, name), os.path.join(EMBED, name))
+                target, old = os.path.join(EMBED, name), os.path.join(bak, name)
+                if os.path.exists(old):
+                    os.replace(old, target)  # 原来有：换回旧文件
+                elif os.path.exists(target):
+                    os.remove(target)  # 原来没有：删掉换进来的新文件
             raise
         print('清单已写入', os.path.relpath(MANIFEST, R), '版本', version)
     finally:
