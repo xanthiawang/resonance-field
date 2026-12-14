@@ -9,7 +9,7 @@ const MODS = ['采样', 'AI 生成音乐', '辅助演奏教学', '自由演奏']
 const STEPS = [
   { key: '吸引关注', lead: '晚餐后，离观景活动还有 10 分钟。林澈经过客厅，听见合奏盘自己在响。',
     user: '停下来旁听，手指在扶手上跟拍。', prod: '合奏盘用舱内已有的采样自动生成音乐，环屏光点随节拍走。', serv: '酒店把合奏盘立在客厅中央，入住指南里有一页介绍。',
-    mods: [0, 1], note: ['假设', '声音和光点足以让路过的旅客停下。'], tr: [1, 1, 1], cam: [4.2, 0.2, 0.25, 0.12] },
+    mods: [0, 1], note: ['假设', '声音和光点足以让路过的旅客停下。'], tr: [1, 1, 1], cam: [4.2, 0.12, -0.25, 0.12] },
   { key: '接触产品', lead: '他靠近合奏盘，环屏亮起一圈引导。',
     user: '一只手扶住扶手，另一只手搭上盘缘。', prod: '光点沿环屏走到他手边，提示从哪一枚琴键开始。', serv: '服务人员在一旁，可以示范，也可以不打扰。',
     mods: [2], note: ['假设', '不看文字也能明白从哪里开始。'], tr: [1, 0, 0], cam: [3.5, 0.14, -0.1, 0.2] },
@@ -21,17 +21,17 @@ const STEPS = [
     mods: [1, 2], note: ['假设', '没学过乐器的人能跟上亮点。'], tr: [1, 0, 0], cam: [3.2, 0.1, -0.12, 0.16] },
   { key: '多人演奏', lead: '两位旅伴加入，三个人共用一张唱片，各奏一个声部。',
     user: '林澈弹琴键，周岚敲鼓垫，陈远滑触条。', prod: '三个声部共用一个节拍，各自的光色不同，能听出谁在弹哪一部分。', serv: '人多时服务人员可以帮忙引导站位，也可以自己加入演奏。',
-    mods: [2, 3], note: ['假设', '随时停下不会打断别人的旋律。'], tr: [1, 1, 1], cam: [4.3, 0.02, 0.1, 0.38] },
+    mods: [2, 3], note: ['假设', '随时停下不会打断别人的旋律。'], tr: [1, 1, 1], cam: [4.9, 0.02, 0.05, 0.52] },
   { key: '达到和谐', lead: '一曲结束，光慢下来，窗外是地球的弧线。',
     user: '把这段录音存下来，带着去观景。', prod: '作品按时间和参与者保存，可以导出成旅行纪念。', serv: '酒店把录音放进旅客的行程相册，经同意后也可以在大厅播放。',
-    mods: [0], note: ['待验证', '这段体验对情绪的作用需要测试。'], tr: [1, 1, 0], cam: [4.7, -0.08, 0.1, 0.38] },
+    mods: [0], note: ['待验证', '这段体验对情绪的作用需要测试。'], tr: [1, 1, 0], cam: [5.2, -0.06, 0.05, 0.52] },
 ];
 
 /* ---------- 场景 ---------- */
 const S = 0.56, C = V(0, 0, -2.2), FLOOR = C.y - 1.32 * S, EYE = FLOOR + 1.5;
 const cscene = new T.Scene(), ccam = new T.PerspectiveCamera(40, 1, 0.05, 80), herCam = camera;
-cscene.add(new T.HemisphereLight(0xf4f7ff, 0x8a8f9c, 1.35));
-const k1 = new T.DirectionalLight(0xffffff, 1.7); k1.position.set(-2, 3.2, 3); cscene.add(k1);
+cscene.add(new T.HemisphereLight(0xf4f7ff, 0x8a8f9c, 0.95));
+const k1 = new T.DirectionalLight(0xfff4e6, 1.5); k1.position.set(-2, 3.2, 3); cscene.add(k1);
 const k2 = new T.DirectionalLight(0xa9c8ff, 1.6); k2.position.set(3.5, 1.2, -2.5); cscene.add(k2);
 cscene.environment = scene.environment;
 const holder = new T.Group(); holder.position.copy(C); holder.scale.setScalar(S); cscene.add(holder);
@@ -63,7 +63,7 @@ const loader = new T.GLTFLoader(); let loaded = 0;
 function figure(key) {
   const g = new T.Group(); cscene.add(g); const f = { g, bones: {}, rest: {}, arm: [0, 0], aim: [V(), V()], ready: false, sh: shadow(1.4) };
   loader.parse(b64buf(CABIN[key]), '', gl => {
-    const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 0.7; o.material.metalness = 0; o.material.roughness = 0.78; if (o.material.map) o.material.map.anisotropy = 8; } } if (o.isBone) { f.bones[o.name] = o; f.rest[o.name] = o.quaternion.clone(); } });
+    const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = 0.45; o.material.metalness = 0; o.material.roughness = 1; if (o.material.map) o.material.map.anisotropy = 8; } } if (o.isBone) { f.bones[o.name] = o; f.rest[o.name] = o.quaternion.clone(); } });
     g.add(m); m.updateMatrixWorld(true);
     const hd = V(), ft = V(), hp = V(); f.bones.head_end.getWorldPosition(hd); f.bones.LeftToeBase.getWorldPosition(ft);
     m.scale.multiplyScalar(1.68 / Math.max(1e-4, hd.distanceTo(ft))); m.updateMatrixWorld(true);
@@ -75,9 +75,9 @@ const me = figure('linche'), fa = figure('zhoulan'), fb = figure('chenyuan');
 const HIP = FLOOR + 0.98; // 站立时髋部高度
 /* 每步 [x, 髋高偏移, z, 侧倾, 左臂, 右臂] */
 const POSE = {
-  me: [[1.5, 0.05, -2.9, 0, 0, 0, null, 0, 0.04], [-0.95, 0.03, -1.98, 0, 0, 1, null, 0, 0.08], [-0.9, 0.03, -1.96, 0, 0, 1, null, 0, 0.1], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.95, -0.02, -1.97, 0, 0.5, 1, null, 0.05, 0.08]],
-  fa: [null, null, null, [2.3, 0.05, -2.6, 0, 0, 0, null, 0, 0.04], [0.97, 0.04, -1.98, 0, 0.7, 1, null, 0.04, 0.1], [0.99, 0.05, -1.98, 0, 0, 1, null, 0.04, 0.08]],
-  fb: [null, null, null, [2.9, 0.05, -3.4, 0, 0, 0, null, 0, 0.04], [0.5, 1.02, -1.9, -2.25, 0, 1, Math.PI, 0, 0], [0.5, 1.04, -1.9, -2.2, 0, 1, Math.PI, 0, 0]],
+  me: [[-1.75, 0.05, -2.5, 0, 0, 0, null, 0, 0.04], [-0.95, 0.03, -1.98, 0, 0, 1, null, 0, 0.08], [-0.9, 0.03, -1.96, 0, 0, 1, null, 0, 0.1], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.95, -0.02, -1.97, 0, 0, 1, null, 0.05, 0.08]],
+  fa: [null, null, null, [2.3, 0.05, -2.6, 0, 0, 0, null, 0, 0.04], [0.99, 0.04, -1.98, 0, 0, 1, null, 0.04, 0.1], [1.0, 0.05, -1.98, 0, 0, 1, null, 0.04, 0.08]],
+  fb: [null, null, null, [2.9, 0.05, -3.4, 0, 0, 0, null, 0, 0.04], [0.3, 1.13, -1.9, -2.62, 0, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 0, 1, Math.PI, 0, 0]],
 };
 const ROLE = { me: 0, fa: 2, fb: 1 }; // 各自负责的声部：琴键、鼓垫、触条
 [['me', me], ['fa', fa], ['fb', fb]].forEach(([k, f]) => { const p = POSE[k][0] || POSE[k][3]; f.g.position.set(p[0], HIP + p[1], p[2]); });
@@ -96,11 +96,13 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
   bu.quaternion.copy(f.rest[up]); bf.quaternion.copy(f.rest[fore]); bh.quaternion.copy(f.rest[hand]); bu.updateWorldMatrix(true, true);
   bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = 0.15;
-  dd.copy(dn).addScaledVector(fw, 0.12).addScaledVector(sd, 0.05 * sg).normalize(); gl.copy(p0).addScaledVector(dd, (l1 + l2) * 0.97); // 放松下垂时的腕位
+  dd.copy(dn).addScaledVector(fw, 0.1).addScaledVector(sd, 0.06 * sg).normalize();
+  if (!target || amt < 0.03) { aimBone(f, up, fore, dd); dd.addScaledVector(fw, 0.18).normalize(); aimBone(f, fore, hand, dd); return; } // 放松下垂，小臂略向前
+  gl.copy(p0).addScaledVector(dd, (l1 + l2) * 0.97);
   if (target && amt > 0.02) { nn.copy(target).sub(p0).normalize(); ep.copy(target).addScaledVector(nn, -HAND); gl.lerp(ep, Math.min(1, amt)); }
   nn.copy(gl).sub(p0); const d = clamp(nn.length(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.004); nn.normalize();
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.45 * sg).addScaledVector(fw, -0.25); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
+  pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0); d1.copy(p0).addScaledVector(nn, 0).negate().add(p0); // 占位，下一行给出真实方向
@@ -151,11 +153,11 @@ addEventListener('keydown', e => { if (state.mode !== 'cabin' || e.target.closes
 document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => $(b.dataset.sheet).showModal());
 document.querySelectorAll('dialog.sheet').forEach(d => { d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.querySelector('.x').onclick = () => d.close(); });
 
-const LBL = [
-  { o: () => me.g, up: 0.82, t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true },
-  { o: () => fa.g, up: 0.86, t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 3 },
-  { o: () => fb.g, up: 0.3, t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 3 },
-  { o: () => holder, up: S * 1.04, t: 'Orbit 01 · 轨道合奏盘', c: '#12192b', on: () => step === 0 || step === 5 },
+const LBL = [ // 锚在头部骨骼上，off 是世界坐标里的偏移
+  { f: me, off: [-0.02, 0.3], t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true },
+  { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 3 },
+  { f: fb, off: [0, 0.3], offDive: [-0.62, 0.36], t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 3 },
+  { o: holder, off: [0, S * 1.04], t: 'Orbit 01 · 轨道合奏盘', c: '#12192b', on: () => step === 0 || step === 5 && false },
 ];
 LBL.forEach(l => { const d = document.createElement('div'); d.className = 'cpt'; d.textContent = l.t; d.style.setProperty('--c', l.c); $('cPoints').appendChild(d); l.el = d; });
 
@@ -216,7 +218,8 @@ window.cabinFrame = (time, dt) => {
   renderer.render(cscene, ccam);
   if (showLbl) LBL.forEach(l => {
     if (!l.on()) { l.el.hidden = true; return; }
-    l.o().getWorldPosition(v3); v3.y += l.up; v3.project(ccam);
+    if (l.f) { if (!l.f.ready || !l.f.g.visible) { l.el.hidden = true; return; } l.f.bones.Head.getWorldPosition(v3); } else l.o.getWorldPosition(v3);
+    const of = l.offDive && step >= 4 ? l.offDive : l.off; v3.x += of[0]; v3.y += of[1]; v3.project(ccam);
     const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H;
     l.el.hidden = !(v3.z < 1 && x > W * 0.34 && x < W - 70 && y > 118 && y < H - 130); l.el.style.left = x + 'px'; l.el.style.top = y + 'px';
   });
