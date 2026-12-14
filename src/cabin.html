@@ -1,5 +1,7 @@
 <section id="cabin" aria-label="太空舱模式">
   <div id="cWash"></div>
+  <video id="cVid" muted playsinline preload="auto" aria-label="这一步的情景视频" hidden></video>
+  <button id="cVidTap" hidden>点按播放情景视频</button>
   <div id="cPoints"></div>
   <article id="cStory" aria-live="polite">
     <div class="tagline">ORBIT 01 · 云起号 02 舱</div>
@@ -21,6 +23,7 @@
     <div id="cSeek"><div></div></div>
   </div>
   <button id="cLbl" aria-pressed="true"><span>人物标注</span><i></i></button>
+  <button id="cView" class="tog" aria-pressed="true" aria-label="情景视频" title="切换情景视频与可旋转的 3D 舱内"><span>情景视频</span><i></i></button>
 </section>
 <dialog class="sheet" id="personaSheet" aria-labelledby="pTitle">
   <header><div><div class="tagline" style="color:var(--blue);font:600 11px Arial;letter-spacing:.19em">PERSONA · 基于 MVP</div><h3 id="pTitle">想加入合奏的短住旅客</h3><p>核心人群是喜欢音乐的太空旅客，付费方是太空酒店平台。</p></div><button class="x" aria-label="关闭">✕</button></header>

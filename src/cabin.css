@@ -42,10 +42,10 @@
 #cSteps button[aria-pressed=true] b{background:var(--blue);color:#fff}
 #cSeek{position:absolute;bottom:0;left:2%;width:96%;height:3px;background:#ffffff1a}
 #cSeek div{height:100%;width:100%;transform-origin:left;transform:scaleX(.166);background:#84aaff;transition:transform .5s cubic-bezier(.16,1,.3,1)}
-#cLbl{position:absolute;left:var(--gutter);bottom:calc(var(--head) + 14px);gap:10px;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 10px #0b1226b3}
-#cLbl i{width:38px;height:22px;border-radius:20px;background:#ffffff59;position:relative;transition:background .25s}
-#cLbl i:after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:translate .25s}
-#cLbl[aria-pressed=true] i{background:var(--blue)}#cLbl[aria-pressed=true] i:after{translate:16px 0}
+#cLbl,#cView{position:absolute;left:var(--gutter);bottom:calc(var(--head) + 14px);gap:10px;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 10px #0b1226b3}
+#cLbl i,#cView i{width:38px;height:22px;border-radius:20px;background:#ffffff59;position:relative;transition:background .25s}
+#cLbl i:after,#cView i:after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:translate .25s}
+#cLbl[aria-pressed=true] i,#cView[aria-pressed=true] i{background:var(--blue)}#cLbl[aria-pressed=true] i:after,#cView[aria-pressed=true] i:after{translate:16px 0}
 .cabin #controls{background:#ffffffd9}
 /* 用户画像与旅程：整页抽屉 */
 dialog.sheet{width:min(1180px,94vw);max-height:90dvh;border:0;border-radius:26px;padding:0;color:var(--ink);background:#f4f6fb;box-shadow:0 30px 80px #0a122840;overflow:auto}
@@ -76,12 +76,30 @@ dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
 .jgrid .pn{color:#8a3d0c}.jgrid .op{background:#284ffd12;color:#152a8a}.jgrid .md{color:var(--blue);font-weight:600}
 .jgrid .emo{grid-column:2 / span 6;background:#fff;border-radius:12px;height:92px;position:relative}
 .jgrid .emo svg{position:absolute;inset:0;width:100%;height:100%}
+#cView{bottom:calc(var(--head) + 52px)}
+#cLbl[hidden],#cView[hidden]{display:none}
+#cabin.vid #cWash{background:#eef1f8d9;-webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1)}
+#cabin.vid #cView{color:#12192b;text-shadow:none}
+#cabin.vid #cView i{background:#12192b33}#cabin.vid #cView[aria-pressed=true] i{background:var(--blue)}
+#cabin{--vx:calc(var(--gutter) + min(29vw,430px) + 4vw);--vw:min(calc(100vw - var(--vx) - var(--gutter)),calc(64dvh * 16 / 9));--vl:calc(var(--vx) + (100vw - var(--vx) - var(--gutter) - var(--vw)) / 2)}
+#cVid{position:absolute;left:var(--vl);width:var(--vw);height:auto;top:47%;translate:0 -50%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;background:#0e172d;box-shadow:0 30px 70px #0c142640,0 0 0 1px #ffffff80}
+#cVidTap{position:absolute;left:calc(var(--vl) + var(--vw) / 2);top:47%;translate:-50% -50%;padding:12px 20px;border-radius:24px;background:#0e172de6;color:#fff;font-size:14px;font-weight:600}
+#cVidTap[hidden]{display:none}
 @media(max-width:1060px){
+ #cabin{--vw:min(calc(100vw - 2 * var(--gutter)),calc(34dvh * 16 / 9));--vl:calc((100vw - var(--vw)) / 2)}
+ #cVid{top:calc(var(--head) + 110px);translate:none}
+ #cVidTap{top:calc(var(--head) + 110px + var(--vw) * 9 / 32)}
+ #cView{bottom:auto;top:calc(var(--head) + 122px);left:auto;right:calc(var(--vl) + 12px);z-index:2;padding:6px;border-radius:20px;background:#0e172d8c}#cView span{display:none}
  #cWash{background:linear-gradient(#eef1f899,#eef1f800 15%,#eef1f800 44%,#f3f5fbf7 60%)}
  #cStory{top:auto;bottom:calc(var(--head) + 78px);left:var(--gutter);right:var(--gutter);width:auto;transform:none;max-height:36dvh;overflow:auto}
  #cTitle{font-size:clamp(30px,8vw,44px)}#cStory dl div{padding:7px 0}
  #cBar{max-width:calc(100vw - 2*var(--gutter))}#cBar .trackTitle,#cLbl span,.cabin #controls{display:none}
  #cLbl{bottom:auto;top:calc(var(--head) + 66px);left:auto;right:var(--gutter)}
  .pgrid{grid-template-columns:1fr}.pwho{grid-row:auto}.pbox.wide2{grid-column:auto}
+}
+@media(max-width:1060px) and (max-height:560px) and (orientation:landscape){
+ #cabin{--vw:min(calc(52vw - var(--gutter)),calc((100dvh - var(--head) - 190px) * 16 / 9));--vl:calc(100vw - var(--gutter) - var(--vw))}
+ #cabin.vid #cStory{right:auto;width:40vw;top:calc(var(--head) + 66px);bottom:calc(var(--head) + 84px);max-height:none}
+ #cVid{top:calc(var(--head) + 70px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}
 }
 @media(prefers-reduced-motion:reduce){#cabin *{transition-duration:.01ms!important}}

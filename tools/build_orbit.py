@@ -46,7 +46,19 @@ patch('<title>Orbit 01 · 轨道合奏盘 | Space Band</title>', '<title>Orbit 0
 import json as _json
 anim = {'linche': {'float': 'linche_float', 'listen': 'linche_listen'}, 'zhoulan': {'float': 'zhoulan_float', 'wave': 'zhoulan_wave'}, 'chenyuan': {'float': 'chenyuan_float'}}
 anim_js = "anim:" + _json.dumps({k: {n: _json.loads(rd(f'build/embed/anim_{f}.json')) for n, f in v.items()} for k, v in anim.items()}, separators=(',', ':'))
-assets = "window.CABIN={" + ",".join([anim_js, f"pano:'{uri('build/embed/pano.jpg')}'", f"front:'{uri('build/embed/front.jpg')}'"] + [f"{n}:'{b64(f'build/embed/{n}.glb')}'" for n in ('linche', 'zhoulan', 'chenyuan')]) + "};"
+import hashlib
+vid_ok = False
+_mf = os.path.join(R, 'build/embed/steps_manifest.json')
+if os.path.exists(_mf):  # 只嵌入清单里登记过、哈希对得上的六段视频
+    _m = _json.load(open(_mf))
+    _bad = [it['file'] for it in _m['steps'] if hashlib.sha256(rd('build/embed/' + it['file'], 'rb')).hexdigest() != it['sha256']]
+    if len(_m['steps']) != 6 or _bad:
+        raise SystemExit(f'情景视频与清单不符：{_bad or "数量不是 6"}，请重新运行 tools/prepare_step_videos.py')
+    vid_ok = True
+    print('step videos version:', _m['version'])
+vids_js = [f"vids:[{','.join(repr(b64(f'build/embed/step{k}.mp4')) for k in range(1, 7))}]"] if vid_ok else []
+assets = "window.CABIN={" + ",".join([anim_js, f"pano:'{uri('build/embed/pano.jpg')}'", f"front:'{uri('build/embed/front.jpg')}'"] + vids_js + [f"{n}:'{b64(f'build/embed/{n}.glb')}'" for n in ('linche', 'zhoulan', 'chenyuan')]) + "};"
+print('step videos embedded:', vid_ok)
 i = html.rfind('</body>')
 html = html[:i] + '<script>' + rd('lib/GLTFLoader.js') + '</script>\n<script>' + assets + '</script>\n<script>' + rd('src/cabin.js') + '</script>\n' + html[i:]
 for out in ('Orbit-太空舱版.html', 'index.html'):

@@ -11,7 +11,7 @@ const STEPS = [
     user: '停下来旁听，手指在扶手上跟拍。', prod: '合奏盘用舱内已有的采样自动生成音乐，环屏光点随节拍走。', serv: '酒店把合奏盘立在客厅中央，入住指南里有一页介绍。',
     mods: [0, 1], note: ['假设', '声音和光点足以让路过的旅客停下。'], tr: [1, 1, 1], cam: [4.2, 0.12, -0.25, 0.12] },
   { key: '接触产品', lead: '他靠近合奏盘，环屏亮起一圈引导。',
-    user: '一只手扶住扶手，另一只手搭上盘缘。', prod: '光点沿环屏走到他手边，提示从哪一枚琴键开始。', serv: '服务人员在一旁，可以示范，也可以不打扰。',
+    user: '一只手扶住盘缘稳住身体，另一只手搭到亮起的琴键旁。', prod: '光点沿环屏走到他手边，提示从哪一枚琴键开始。', serv: '服务人员在一旁，可以示范，也可以不打扰。',
     mods: [2], note: ['假设', '不看文字也能明白从哪里开始。'], tr: [1, 0, 0], cam: [3.5, 0.14, -0.1, 0.2] },
   { key: '采样', lead: '合奏盘采两种样，他的心跳，和窗外这一刻的宇宙。',
     user: '手掌贴住中央唱片约十秒，并点同意。', prod: '暖色光点从手腕流入，冷色光点从舷窗流入，AI 把两路数据生成一段只属于此刻的旋律。', serv: '心率只在本人同意后使用，默认不离开合奏盘。',
@@ -178,10 +178,28 @@ let step = 0, stepT = 0, auto = false, showLbl = true, snap = 0;
 const STEP_SEC = 2; // 自动播放时每一步停留的秒数
 const cs = { r: 3.9, th: 0.22, tx: 0.1, ty: -0.1 }, cg = { r: 3.9, tx: 0.1, ty: -0.1 };
 const bar = $('cSteps');
+/* Runway 生成的六段情景视频；关掉后回到可旋转的 3D 舱内 */
+const VSRC = CABIN.vids || [], VURL = []; // 用到哪一段才解码哪一段
+const vurl = k => VURL[k] || (VURL[k] = URL.createObjectURL(new Blob([b64buf(VSRC[k])], { type: 'video/mp4' })));
+const vid = $('cVid'), vTap = $('cVidTap'); let vidOn = VSRC.length === 6;
+if (!vidOn) $('cView').hidden = true;
+function playVid() { vTap.hidden = true; const p = vid.play(); if (p) p.catch(() => { if (vidOn && state.mode === 'cabin') vTap.hidden = false; }); }
+function showVid() {
+  $('cabin').classList.toggle('vid', vidOn); vid.hidden = !vidOn; $('cLbl').hidden = vidOn; $('cPoints').hidden = vidOn || !showLbl;
+  $('cView').setAttribute('aria-pressed', vidOn);
+  if (!vidOn) { vid.pause(); vTap.hidden = true; return; }
+  if (vid.dataset.s !== String(step)) { vid.src = vurl(step); vid.dataset.s = step; }
+  vid.loop = !auto; vid.currentTime = 0; playVid();
+}
+vid.onended = () => { if (auto && vidOn) go(step + 1); };
+vid.onerror = () => { if (!vidOn) return; vidOn = false; showVid(); toast('情景视频无法播放，已切换到 3D 舱内'); };
+vTap.onclick = playVid;
+$('cView').onclick = () => { vidOn = !vidOn; stepT = 0; showVid(); };
+document.addEventListener('visibilitychange', () => { if (state.mode !== 'cabin' || !vidOn) return; if (document.hidden) vid.pause(); else playVid(); });
 STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${i + 1}</b>${s.key}`; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { setAuto(false); go(i); }; bar.appendChild(b); });
 function go(i) {
   step = (i + 6) % 6; stepT = 0; const s = STEPS[step];
-  [...bar.children].forEach((b, k) => { b.setAttribute('aria-pressed', k === step); if (k === step && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+  [...bar.children].forEach((b, k) => { b.setAttribute('aria-pressed', k === step); if (k === step) bar.scrollLeft = b.offsetLeft - bar.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2; });
   $('cTitle').textContent = s.key; $('cNum').textContent = '0' + (step + 1); $('cLead').textContent = s.lead;
   $('cUser').textContent = s.user; $('cProd').textContent = s.prod; $('cServ').textContent = s.serv;
   $('cNote').innerHTML = `<span class="cchip">${s.note[0]}</span>${s.note[1]}`;
@@ -189,9 +207,10 @@ function go(i) {
   $('cSeek').firstElementChild.style.transform = `scaleX(${(step + 1) / 6})`;
   s.tr.forEach((v, t) => state.tracks[t] = !!v);
   cg.r = s.cam[0]; cg.tx = s.cam[2]; cg.ty = s.cam[3]; Object.assign(goal, { yaw: -s.cam[1], pitch: 0, zoom: 1 }); state.spin = false;
+  showVid();
 }
-function setAuto(v) { auto = v; $('cPlay').innerHTML = icon(v ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', v ? '暂停自动播放' : '自动播放六步'); $('cPlay').title = v ? '暂停自动播放' : '自动播放六步'; }
-$('cPlay').onclick = () => { setAuto(!auto); if (auto) { stepT = 0; toast('每 ' + STEP_SEC + ' 秒切到下一步'); } };
+function setAuto(v) { auto = v; vid.loop = !v; $('cPlay').innerHTML = icon(v ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', v ? '暂停自动播放' : '自动播放六步'); $('cPlay').title = v ? '暂停自动播放' : '自动播放六步'; }
+$('cPlay').onclick = () => { setAuto(!auto); if (auto) { stepT = 0; toast(vidOn ? '每段视频播完切到下一步' : '每 ' + STEP_SEC + ' 秒切到下一步'); if (vidOn) { vid.currentTime = 0; playVid(); }; } };
 $('cLbl').onclick = () => { showLbl = !showLbl; $('cLbl').setAttribute('aria-pressed', showLbl); $('cPoints').hidden = !showLbl; };
 addEventListener('keydown', e => { if (state.mode !== 'cabin' || e.target.closest('dialog')) return; if (e.key === 'ArrowRight') { setAuto(false); go(step + 1); } if (e.key === 'ArrowLeft') { setAuto(false); go(step - 1); } });
 document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => $(b.dataset.sheet).showModal());
@@ -216,13 +235,13 @@ window.cabinEnter = () => {
 window.cabinExit = () => {
   dressHands(false); [me, fa, fb].forEach(f => ['LeftHand', 'RightHand'].forEach(b => f.bones[b] && f.bones[b].scale.setScalar(1)));
   scene.add(body); camera = herCam; if (saved) { renderer.toneMapping = saved.tm; renderer.toneMappingExposure = saved.ex; }
-  setAuto(false); state.tracks.fill(true);
+  setAuto(false); vid.pause(); vTap.hidden = true; state.tracks.fill(true);
 };
 
 /* ---------- 每帧 ---------- */
 let tAll = 0;
 window.cabinFrame = (time, dt) => {
-  tAll += dt; stepT += dt; if (auto && stepT > STEP_SEC) go(step + 1);
+  tAll += dt; stepT += dt; if (auto && (vidOn ? stepT > (vid.duration || 5) + 2.5 : stepT > STEP_SEC)) go(step + 1); // 视频卡住时也照样往下走
   const k = snap > 0 ? 1 : 1 - Math.pow(0.02, dt); if (snap > 0) snap--;
   const wide = W > 1060; ccam.aspect = W / H; if (wide) ccam.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); else ccam.setViewOffset(W, H, 0, Math.round(H * 0.16), W, H);
   ccam.fov = wide ? 40 : 52; ccam.updateProjectionMatrix();
