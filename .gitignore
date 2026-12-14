@@ -7,3 +7,7 @@ build/
 渲染图/
 .DS_Store
 __pycache__/
+exports/frames/
+exports/frames2/
+exports/frames3/
+exports/frames4/

@@ -67,7 +67,12 @@ function figure(key) {
     g.add(m); m.updateMatrixWorld(true);
     const hd = V(), ft = V(), hp = V(); f.bones.head_end.getWorldPosition(hd); f.bones.LeftToeBase.getWorldPosition(ft);
     m.scale.multiplyScalar(1.68 / Math.max(1e-4, hd.distanceTo(ft))); m.updateMatrixWorld(true);
-    f.bones.Hips.getWorldPosition(hp); g.worldToLocal(hp); m.position.sub(hp); f.ready = true; loaded++;
+    f.bones.Hips.getWorldPosition(hp); g.worldToLocal(hp); m.position.sub(hp); m.updateMatrixWorld(true);
+    f.palm = {}; [['L', 'LeftForeArm', 'LeftHand', 1], ['R', 'RightForeArm', 'RightHand', -1]].forEach(([sd2, fo, ha, sg]) => { // 记录静止姿势下掌心的朝向
+      const a = V(), b = V(); f.bones[fo].getWorldPosition(a); f.bones[ha].getWorldPosition(b); const ax = b.sub(a).normalize();
+      const n = V(-sg, 0, 0); n.addScaledVector(ax, -n.dot(ax)).normalize(); const q = new T.Quaternion(); f.bones[ha].getWorldQuaternion(q); f.palm[sd2] = n.applyQuaternion(q.invert());
+    });
+    f.ready = true; loaded++;
   }, e => console.error('人物模型解析失败', key, e));
   return f;
 }
@@ -75,12 +80,13 @@ const me = figure('linche'), fa = figure('zhoulan'), fb = figure('chenyuan');
 const HIP = FLOOR + 0.98; // 站立时髋部高度
 /* 每步 [x, 髋高偏移, z, 侧倾, 左臂, 右臂] */
 const POSE = {
-  me: [[-1.75, 0.05, -2.5, 0, 0, 0, null, 0, 0.04], [-0.95, 0.03, -1.98, 0, 0, 1, null, 0, 0.08], [-0.9, 0.03, -1.96, 0, 0, 1, null, 0, 0.1], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.93, -0.04, -1.97, 0, 1, 1, null, 0.08, 0.12], [-0.95, -0.02, -1.97, 0, 0, 1, null, 0.05, 0.08]],
-  fa: [null, null, null, [2.3, 0.05, -2.6, 0, 0, 0, null, 0, 0.04], [0.99, 0.04, -1.98, 0, 0, 1, null, 0.04, 0.1], [1.0, 0.05, -1.98, 0, 0, 1, null, 0.04, 0.08]],
-  fb: [null, null, null, [2.9, 0.05, -3.4, 0, 0, 0, null, 0, 0.04], [0.3, 1.13, -1.9, -2.62, 0, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 0, 1, Math.PI, 0, 0]],
+  me: [[-1.75, 0.03, -2.5, 0, 0, 0, null, 0, 0.03], [-0.74, 0.02, -1.93, 0, 0, 1, null, 0, 0.1], [-0.7, 0.0, -1.9, 0, 0, 1, null, 0, 0.2], [-0.74, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.74, 0, -1.93, 0, 1, 1, null, 0.04, 0.16], [-0.76, 0.01, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  fa: [null, null, null, null, [0.76, 0.03, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.78, 0.04, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  fb: [null, null, null, null, [0.3, 1.13, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 1, 1, Math.PI, 0, 0]],
 };
+const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
 const ROLE = { me: 0, fa: 2, fb: 1 }; // 各自负责的声部：琴键、鼓垫、触条
-[['me', me], ['fa', fa], ['fb', fb]].forEach(([k, f]) => { const p = POSE[k][0] || POSE[k][3]; f.g.position.set(p[0], HIP + p[1], p[2]); });
+[['me', me], ['fa', fa], ['fb', fb]].forEach(([k, f]) => { const p = ENTRY[k]; f.g.position.set(p[0], HIP + p[1], p[2]); });
 
 const ARM = { L: ['LeftArm', 'LeftForeArm', 'LeftHand'], R: ['RightArm', 'RightForeArm', 'RightHand'] };
 const p0 = V(), p1 = V(), d0 = V(), d1 = V(), qa = new T.Quaternion(), qp = new T.Quaternion(), qi = new T.Quaternion(), fw = V(), sd = V(), dd = V(), el = V(), dn = V(), v3 = V();
@@ -107,12 +113,19 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0); d1.copy(p0).addScaledVector(nn, 0).negate().add(p0); // 占位，下一行给出真实方向
   d1.copy(target && amt > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
+  if (target && amt > 0.5 && f.palm) { // 绕小臂转动手腕，让掌心朝向盘面
+    bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
+    pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
+    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (amt - 0.5) * 2);
+    qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
+  }
 }
 function floatLegs(f, t, idx, c) { // c 为下蹲程度
   const w = REDUCED ? 0 : Math.sin(t * 0.7 + idx * 1.7) * 0.03;
-  [['Left', 1, 0.12, 0.14], ['Right', -1, 0.03, 0.28]].forEach(([Sd, sg, a, b]) => {
+  [['Left', 1, 0.04, 0.1], ['Right', -1, -0.04, 0.22]].forEach(([Sd, sg, a, b]) => {
     dd.copy(dn).addScaledVector(fw, a + w + c * 0.9).addScaledVector(sd, 0.04 * sg).normalize(); aimBone(f, Sd + 'UpLeg', Sd + 'Leg', dd);
     dd.copy(dn).addScaledVector(fw, -(b + w + c * 1.0)).normalize(); aimBone(f, Sd + 'Leg', Sd + 'Foot', dd);
+    dd.copy(fw).addScaledVector(dn, 0.85).addScaledVector(sd, 0.12 * sg).normalize(); aimBone(f, Sd + 'Foot', Sd + 'ToeBase', dd);
   });
 }
 
@@ -156,8 +169,8 @@ document.querySelectorAll('dialog.sheet').forEach(d => { d.addEventListener('cli
 
 const LBL = [ // 锚在头部骨骼上，off 是世界坐标里的偏移
   { f: me, off: [-0.02, 0.3], t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true },
-  { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 3 },
-  { f: fb, off: [0, 0.3], offDive: [-0.62, 0.36], t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 3 },
+  { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 4 },
+  { f: fb, off: [-0.5, 0.3], offDive: [-0.62, 0.36], t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 4 },
   { o: holder, off: [0, S * 1.04], t: 'Orbit 01 · 轨道合奏盘', c: '#12192b', on: () => step === 0 || step === 5 && false },
 ];
 LBL.forEach(l => { const d = document.createElement('div'); d.className = 'cpt'; d.textContent = l.t; d.style.setProperty('--c', l.c); $('cPoints').appendChild(d); l.el = d; });
@@ -191,7 +204,7 @@ window.cabinFrame = (time, dt) => {
   body.updateMatrixWorld(true);
   let next = -1; if (step === 3) { const now = Math.floor(elapsed / beat); for (let j = 1; j <= 8; j++) { const kk = score[0][(now + j) % 64]; if (kk !== -1) { next = kk; break; } } }
   [['me', me], ['fa', fa], ['fb', fb]].forEach(([n, f], idx) => {
-    const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p; if (!p) { const q = POSE[n][3]; f.g.position.set(q[0], HIP + q[1], q[2]); f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); return; }
+    const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p; if (!p) { const q = ENTRY[n]; f.g.position.set(q[0], HIP + q[1], q[2]); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); return; }
     const bob = REDUCED ? 0 : Math.sin(tAll * 0.9 + idx * 2) * 0.025;
     f.g.position.x = lerp(f.g.position.x, p[0], k); f.g.position.y = lerp(f.g.position.y, HIP + p[1] + bob, k); f.g.position.z = lerp(f.g.position.z, p[2], k);
     f.g.rotation.order = 'YXZ'; const yaw = p[6] == null ? Math.atan2(C.x - f.g.position.x, C.z + 0.12 - f.g.position.z) : p[6];
@@ -203,8 +216,8 @@ window.cabinFrame = (time, dt) => {
     const list = data[ROLE[n]], lim = n === 'me' ? 5 : list.length; let hot = list[n === 'me' ? 2 : n === 'fa' ? 1 : 3];
     for (let j = 0; j < lim; j++) if (list[j].amt > hot.amt + 0.05) hot = list[j];
     if (n === 'me' && step === 3 && next >= 0 && next <= 5) hot = list[next];
-    const rest = list[n === 'me' ? 0 : n === 'fa' ? 3 : 5], tap = (1 - flashes[ROLE[n]]) * 0.05;
-    const tR = v3.copy(hot.pos); tR.z = 0.125 + tap; if (n === 'me' && step === 1) tR.set(-0.9, 0.36, 0.1); if (n === 'me' && step === 2) tR.set(-0.02, 0.04, 0.135);
+    const rest = list[n === 'me' ? 0 : n === 'fa' ? 3 : 1], tap = (1 - flashes[ROLE[n]]) * 0.05;
+    const tR = v3.copy(hot.pos); tR.z = 0.125 + tap; if (n === 'me' && step === 1) tR.set(-0.86, 0.3, 0.125); if (n === 'me' && step === 2) tR.set(-0.27, 0.03, 0.14);
     const sp = 1 - Math.pow(0.0005, dt);
     f.aim[1].lerp(body.localToWorld(tR), f.aim[1].lengthSq() ? sp : 1); reachArm(f, 'R', f.arm[1], f.aim[1]);
     f.aim[0].lerp(body.localToWorld(v3.copy(rest.pos).setZ(0.13)), f.aim[0].lengthSq() ? sp : 1); reachArm(f, 'L', f.arm[0], f.aim[0]);
