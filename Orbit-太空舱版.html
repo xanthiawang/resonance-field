@@ -4937,7 +4937,7 @@ const spr = (color, size) => { const s = new T.Sprite(new T.SpriteMaterial({ map
 const shadowT = texture(128, 128, c => gradient(64, 64, 64, [[0, 'rgba(22,28,44,.4)'], [.5, 'rgba(22,28,44,.15)'], [1, 'rgba(22,28,44,0)']], c));
 const shadow = (sz) => { const m = new T.Mesh(new T.PlaneGeometry(sz, sz), new T.MeshBasicMaterial({ map: shadowT, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = FLOOR + 0.01; cscene.add(m); return m; };
 shadow(1.0).position.set(C.x, FLOOR + 0.01, C.z);
-const guide = spr(0xffffff, 0.34); holder.add(guide);
+const guide = spr(0x9db8ff, 0.2); holder.add(guide);
 const recGlow = spr(0xffb347, 1.1); recGlow.position.z = 0.14; holder.add(recGlow);
 
 /* ---------- 人物 ---------- */
@@ -5014,6 +5014,7 @@ function updStream(s, from, to, t, bend) {
 
 /* ---------- 界面 ---------- */
 let step = 0, stepT = 0, auto = false, showLbl = true, snap = 0;
+const STEP_SEC = 2; // 自动播放时每一步停留的秒数
 const cs = { r: 3.9, th: 0.22, tx: 0.1, ty: -0.1 }, cg = { r: 3.9, tx: 0.1, ty: -0.1 };
 const bar = $('cSteps');
 STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${i + 1}</b>${s.key}`; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { setAuto(false); go(i); }; bar.appendChild(b); });
@@ -5029,7 +5030,7 @@ function go(i) {
   cg.r = s.cam[0]; cg.tx = s.cam[2]; cg.ty = s.cam[3]; Object.assign(goal, { yaw: -s.cam[1], pitch: 0, zoom: 1 }); state.spin = false;
 }
 function setAuto(v) { auto = v; $('cPlay').innerHTML = icon(v ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', v ? '暂停自动播放' : '自动播放六步'); $('cPlay').title = v ? '暂停自动播放' : '自动播放六步'; }
-$('cPlay').onclick = () => { setAuto(!auto); if (auto) { stepT = 0; toast('每 9 秒切到下一步'); } };
+$('cPlay').onclick = () => { setAuto(!auto); if (auto) { stepT = 0; toast('每 ' + STEP_SEC + ' 秒切到下一步'); } };
 $('cLbl').onclick = () => { showLbl = !showLbl; $('cLbl').setAttribute('aria-pressed', showLbl); $('cPoints').hidden = !showLbl; };
 addEventListener('keydown', e => { if (state.mode !== 'cabin' || e.target.closest('dialog')) return; if (e.key === 'ArrowRight') { setAuto(false); go(step + 1); } if (e.key === 'ArrowLeft') { setAuto(false); go(step - 1); } });
 document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => $(b.dataset.sheet).showModal());
@@ -5059,7 +5060,7 @@ window.cabinExit = () => {
 /* ---------- 每帧 ---------- */
 let tAll = 0;
 window.cabinFrame = (time, dt) => {
-  tAll += dt; stepT += dt; if (auto && stepT > 9) go(step + 1);
+  tAll += dt; stepT += dt; if (auto && stepT > STEP_SEC) go(step + 1);
   const k = snap > 0 ? 1 : 1 - Math.pow(0.02, dt); if (snap > 0) snap--;
   const wide = W > 1060; ccam.aspect = W / H; if (wide) ccam.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); else ccam.setViewOffset(W, H, 0, Math.round(H * 0.16), W, H);
   ccam.fov = wide ? 40 : 52; ccam.updateProjectionMatrix();
@@ -5092,7 +5093,7 @@ window.cabinFrame = (time, dt) => {
   });
 
   /* 辅助演奏：提前亮起下一枚琴键 */
-  guide.material.opacity = next >= 0 ? 0.55 + Math.sin(tAll * 9) * 0.2 : 0; if (next >= 0) { const it = data[0][next]; guide.position.copy(it.pos).setZ(0.2); it.amt = Math.max(it.amt, 0.3); }
+  guide.material.opacity = next >= 0 ? 0.4 + Math.sin(tAll * 9) * 0.15 : 0; if (next >= 0) { const it = data[0][next]; guide.position.copy(it.pos).setZ(0.2); it.amt = Math.max(it.amt, 0.3); }
   recGlow.material.opacity = step === 2 ? 0.3 + Math.sin(tAll * 4) * 0.12 : recGlow.material.opacity * 0.9;
   const sOn = step === 2 ? 1 : 0; cosmic.pts.material.opacity = lerp(cosmic.pts.material.opacity, sOn * 0.9, k); heart.pts.material.opacity = lerp(heart.pts.material.opacity, sOn, k);
   if (cosmic.pts.material.opacity > 0.01) { updStream(cosmic, WIN, C, tAll * 0.13, 0.6); updStream(heart, me.bones.RightForeArm ? me.bones.RightForeArm.getWorldPosition(p1) : me.g.position, C, tAll * 0.5, 0.05); }
@@ -5107,7 +5108,7 @@ window.cabinFrame = (time, dt) => {
   });
 };
 setAuto(false);
-window.cabinDebug = { go, ccam, me, fa, fb, POSE, holder, plate, cs, cg };
+window.cabinDebug = { setAuto, go, ccam, me, fa, fb, POSE, holder, plate, cs, cg };
 })();
 </script>
 </body></html>
