@@ -92,6 +92,15 @@ const POSE = {
   fb: [null, null, null, null, [0.3, 1.13, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 1, 1, Math.PI, 0, 0]],
 };
 const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
+/* 演奏的那只手换成原页面里做好按键手型、跟乐谱同步的手，接在人物手腕上 */
+const IDEAL = { me: V(0.3, -0.16, -0.2), fa: V(-0.3, -0.16, -0.2), fb: V(-0.04, -0.4, -0.16) }; // 肩到腕的舒适伸展
+const REST_RIM = { me: Math.PI * 0.92, fa: Math.PI * 0.12, fb: Math.PI * 0.62 }; // 空闲那只手扶的盘缘角度
+const SKIN = { me: 0xe3b392, fa: 0xecc0a0, fb: 0x8a593a }, PLAYARM = { me: 1, fa: 0, fb: 1 }, WHO = ['me', 'fb', 'fa'];
+const handFx = hands.map((h, t) => ({ skin: new T.MeshStandardMaterial({ color: SKIN[WHO[t]], roughness: 0.72, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.45 }), ch: h.arm.children.map(o => ({ o, mat: o.material })) }));
+function dressHands(on) {
+  handFx.forEach(fx => fx.ch.forEach(({ o, mat }, i) => { const hex = mat.color ? mat.color.getHex() : -1, skin = hex === 0xe2e6ef || hex === 0xbfc6d7; o.material = on && skin ? fx.skin : mat; if (i <= 2 || i >= fx.ch.length - 3) o.visible = !on; }));
+  hands.forEach(h => h.soft.visible = !on);
+}
 const ROLE = { me: 0, fa: 2, fb: 1 }; // 各自负责的声部：琴键、鼓垫、触条
 [['me', me], ['fa', fa], ['fb', fb]].forEach(([k, f]) => { const p = ENTRY[k]; f.g.position.set(p[0], HIP + p[1], p[2]); });
 
@@ -109,7 +118,7 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
   if (f.act && f.act.float && (!target || amt < 0.03)) return; // 放松时交给动作片段
   bu.quaternion.copy(f.rest[up]); bf.quaternion.copy(f.rest[fore]); bh.quaternion.copy(f.rest[hand]); bu.updateWorldMatrix(true, true);
-  bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = 0.15;
+  bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = f.noHand ? 0 : 0.15;
   dd.copy(dn).addScaledVector(fw, 0.1 + (f.swing || 0) * (side === 'R' ? 1 : 0.7)).addScaledVector(sd, 0.06 * sg).normalize();
   if (!target || amt < 0.03) { aimBone(f, up, fore, dd); dd.addScaledVector(fw, 0.18).normalize(); aimBone(f, fore, hand, dd); return; } // 放松下垂，小臂略向前
   gl.copy(p0).addScaledVector(dd, (l1 + l2) * 0.97);
@@ -121,7 +130,7 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0); d1.copy(p0).addScaledVector(nn, 0).negate().add(p0); // 占位，下一行给出真实方向
   d1.copy(target && amt > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
-  if (target && amt > 0.5 && f.palm) { // 绕小臂转动手腕，让掌心朝向盘面
+  if (target && amt > 0.5 && f.palm && !f.noHand) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
     let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (amt - 0.5) * 2);
@@ -201,10 +210,11 @@ let saved = null;
 window.cabinEnter = () => {
   saved = { tm: renderer.toneMapping, ex: renderer.toneMappingExposure };
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
-  holder.add(body); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); camera = ccam; handSet.visible = false; shadows.forEach(o => o.visible = false);
+  dressHands(true); holder.add(body); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); camera = ccam; handSet.visible = false; shadows.forEach(o => o.visible = false);
   state.playing = true; snap = 2; go(0); syncUI();
 };
 window.cabinExit = () => {
+  dressHands(false); [me, fa, fb].forEach(f => ['LeftHand', 'RightHand'].forEach(b => f.bones[b] && f.bones[b].scale.setScalar(1)));
   scene.add(body); camera = herCam; if (saved) { renderer.toneMapping = saved.tm; renderer.toneMappingExposure = saved.ex; }
   setAuto(false); state.tracks.fill(true);
 };
@@ -224,14 +234,19 @@ window.cabinFrame = (time, dt) => {
 
   body.updateMatrixWorld(true);
   let next = -1; if (step === 3) { const now = Math.floor(elapsed / beat); for (let j = 1; j <= 8; j++) { const kk = score[0][(now + j) % 64]; if (kk !== -1) { next = kk; break; } } }
+  handSet.visible = true;
   const d = Math.min(dt, 0.05), drift = REDUCED ? 0 : 1, groove = Math.sin(elapsed / (beat * 8) * Math.PI * 2);
   [['me', me], ['fa', fa], ['fb', fb]].forEach(([n, f], idx) => {
     const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p;
     if (!f.vel) { f.vel = V(); f.pos = f.g.position.clone(); f.look = V(); f.tgt = [null, null]; }
-    if (!p) { const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
+    if (!p) { f.follow = null; hands[ROLE[n]].root.visible = false; const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
     const inv = Math.abs(p[3]) > 1, me1 = n === 'me';
     /* 位置：弹簧驱动，有加减速和轻微回弹 */
     const K = me1 ? 26 : 15, Cd = me1 ? 8.5 : 6.2; v3.set(p[0], HIP + p[1], p[2]);
+    if (f.follow) { // 身体跟着演奏的手漂过去，手臂始终够得着
+      v3.lerp(f.follow, 0.9); if (me1) v3.x = Math.min(v3.x, C.x - 0.6); if (n === 'fa') v3.x = Math.max(v3.x, C.x + 0.6);
+      v3.y = Math.max(v3.y, FLOOR + 0.5); if (!inv) v3.z = Math.max(v3.z, C.z + 0.22);
+    }
     if (k === 1) { f.pos.copy(v3); f.vel.set(0, 0, 0); } else { f.vel.addScaledVector(v3.sub(f.pos), K * d).multiplyScalar(Math.max(0, 1 - Cd * d)); f.pos.addScaledVector(f.vel, d); }
     f.g.position.copy(f.pos); f.g.position.y += (Math.sin(tAll * 0.9 + idx * 2) * 0.022 + Math.sin(tAll * 0.37 + idx) * 0.018) * drift; f.g.position.x += Math.sin(tAll * 0.43 + idx * 1.3) * 0.012 * drift;
     basis(f); const vf = f.vel.dot(fw), vs = f.vel.dot(sd);
@@ -248,7 +263,7 @@ window.cabinFrame = (time, dt) => {
     if (clip) { for (const nm in f.act) { f.w[nm] = k === 1 ? +(nm === clip) : lerp(f.w[nm], +(nm === clip), 1 - Math.pow(0.03, d)); f.act[nm].setEffectiveWeight(f.w[nm]); } f.mixer.update(REDUCED ? 0 : d); }
     f.g.updateMatrixWorld(true); basis(f);
     f.swing = (Math.sin(tAll * 1.1 + idx) * 0.05 - clamp(vf * 0.35, -0.3, 0.3)) * drift + (me1 && step === 0 ? flashes[0] * 0.12 : 0);
-    if (!clip) floatLegs(f, tAll, idx, f.crouch + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * 0.45, -0.15, 0.4));
+    floatLegs(f, tAll, idx, (clip ? 0.05 : f.crouch) + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * 0.45, -0.15, 0.4));
     if (!clip) spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
     /* 双手：新亮起的键交给离它近的那只手，手在键之间走弧线，击键时下压 */
     const list = data[ROLE[n]], lim = me1 ? 5 : list.length;
@@ -259,14 +274,29 @@ window.cabinFrame = (time, dt) => {
       body.localToWorld(tw1.copy(want.pos)); const dL = f.arm[0] > 0.5 ? f.aim[0].distanceTo(tw1) : 1e9, dR = f.arm[1] > 0.5 ? f.aim[1].distanceTo(tw1) : 1e9; f.tgt[dL < dR ? 0 : 1] = want;
     }
     f.want = want;
+    const hd = hands[ROLE[n]], pj = PLAYARM[n], swap = !!state.tracks[ROLE[n]] && (me1 ? step >= 3 : step >= 4);
+    hd.root.visible = swap; f.bones.RightHand.scale.setScalar(swap && pj === 1 ? 0.001 : 1); f.bones.LeftHand.scale.setScalar(swap && pj === 0 ? 0.001 : 1);
+    if (swap) {
+      f.bones[pj ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); body.worldToLocal(tw1); // 让手的前臂方向对准这个人的肩
+      hd.root.rotation.z = Math.atan2(tw1.y - hd.root.position.y, tw1.x - hd.root.position.x) - Math.PI / 2; hd.root.updateMatrixWorld(true);
+      tw1.set(0.055, 0.37, 0.153); hd.arm.localToWorld(tw1); f.aim[0].copy(tw1); f.aim[1].copy(tw1);
+      f.noHand = true; reachArm(f, pj ? 'R' : 'L', 1, tw1); f.noHand = false;
+      f.bones[pj ? 'RightArm' : 'LeftArm'].getWorldPosition(tw2); tw2.sub(f.g.position); // 肩相对身体的位置
+      if (!f.follow) f.follow = V(); f.follow.copy(tw1).sub(tw2).sub(IDEAL[n]);
+      const oj = pj ? 0 : 1, rim = REST_RIM[n]; tw2.set(Math.cos(rim) * 0.97, Math.sin(rim) * 0.97, 0.13); body.localToWorld(tw2); // 另一只手扶住盘缘
+      if (!f.aim[oj].lengthSq() || k === 1) f.aim[oj].copy(tw2); else f.aim[oj].lerp(tw2, 1 - Math.pow(0.01, d));
+      reachArm(f, oj ? 'R' : 'L', 1, f.aim[oj]);
+    } else {
+      f.follow = null;
     const sp = 1 - Math.pow(0.0004, d);
-    [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
-      const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
-      if (me1 && j === 1 && step === 1) tw1.set(-0.86, 0.3, 0.125); if (me1 && j === 1 && step === 2) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004);
-      body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
-      const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * 0.6);
-      reachArm(f, side, f.arm[j], tw2);
-    });
+      [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
+        const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
+        if (me1 && j === 1 && step === 1) tw1.set(-0.86, 0.3, 0.125); if (me1 && j === 1 && step === 2) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004);
+        body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
+        const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * 0.6);
+        reachArm(f, side, f.arm[j], tw2);
+      });
+    }
     /* 视线：看自己要按的位置，合奏时偶尔看同伴，最后看向舷窗 */
     lk.copy(f.arm[1] > 0.5 ? f.aim[1] : C);
     if (me1 && step === 4 && Math.sin(tAll * 0.8) > 0.45 && fa.ready) fa.bones.Head.getWorldPosition(lk);
