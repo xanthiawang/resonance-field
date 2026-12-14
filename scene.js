@@ -70,7 +70,7 @@ const env = new T.Mesh(envGeo, envMat); env.rotation.y = ENV_YAW; scene.add(env)
 new T.TextureLoader().load('assets/panorama.jpg', tex => {
   tex.encoding = T.sRGBEncoding; envMat.map = tex; envMat.needsUpdate = true;
   const pm = new T.PMREMGenerator(renderer); const eq = tex.clone(); eq.mapping = T.EquirectangularReflectionMapping; eq.needsUpdate = true;
-  scene.environment = pm.fromEquirectangular(eq).texture;
+  scene.environment = pm.fromEquirectangular(eq).texture; bump();
 });
 const WIN = new T.Vector3(0, 0.6, -13); // 舷窗方向，采宇宙的光点从这里来
 
@@ -78,12 +78,10 @@ const WIN = new T.Vector3(0, 0.6, -13); // 舷窗方向，采宇宙的光点从�
 const inst = new T.Group(); scene.add(inst); inst.position.copy(CENTER);
 const instModel = new T.Group(); inst.add(instModel);
 const loader = new T.GLTFLoader();
-T.DefaultLoadingManager.onProgress = (u, n, t) => { const b = $('loadBar'); if (b) b.style.width = Math.round(n / t * 100) + '%'; };
-T.DefaultLoadingManager.onLoad = () => { const l = $('load'); if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 900); } };
 function fit(obj, size) { const b = new T.Box3().setFromObject(obj), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()); const k = size / Math.max(s.x, s.y, s.z); obj.scale.setScalar(k); obj.position.set(-c.x * k, -c.y * k, -c.z * k); return s; }
 let ringMats = [];
 loader.load('models/instrument.glb', g => {
-  const m = g.scene; fit(m, 0.82); const holder = new T.Group(); holder.add(m); holder.rotation.set(INST_ROT[0], INST_ROT[1], INST_ROT[2]); instModel.add(holder);
+  const m = g.scene; fit(m, 0.82); const holder = new T.Group(); holder.add(m); holder.rotation.set(INST_ROT[0], INST_ROT[1], INST_ROT[2]); instModel.add(holder); bump();
   m.traverse(o => { if (o.isMesh) { o.material.envMapIntensity = 1.3; o.material.emissive = new T.Color(0x5fb4ff); o.material.emissiveIntensity = 0; ringMats.push(o.material); } });
 });
 const INST_ROT = [0, 0, 0];
@@ -111,18 +109,19 @@ const nodes = [0, 1].map(i => {
 });
 
 /* ---------- 人物：Meshy 绑骨模型 ---------- */
+let LOADED = 0; const bump = () => { LOADED++; const b = $('loadBar'); if (b) b.style.width = Math.min(100, LOADED / 5 * 100) + '%'; if (LOADED >= 5) { const l = $('load'); if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 900); } } };
+const TRAVELER = fetch('models/traveler_rigged.glb').then(r => r.arrayBuffer());
 function shadowTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(30,22,12,.55)'); r.addColorStop(0.5, 'rgba(30,22,12,.22)'); r.addColorStop(1, 'rgba(30,22,12,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); }
 const SHT = shadowTex(), FLOOR = -1.62;
 function figure(key, markColor) {
   const g = new T.Group(); scene.add(g); const f = { g, bones: {}, rest: {}, arm: [0, 0], ready: false };
-  loader.load('models/traveler_rigged.glb', gl => {
+  TRAVELER.then(buf => loader.parse(buf.slice(0), 'models/', gl => {
     const m = gl.scene; m.traverse(o => { if (o.isMesh || o.isSkinnedMesh) { o.frustumCulled = false; if (o.material) o.material.envMapIntensity = 0.9; } if (o.isBone) { f.bones[o.name] = o; f.rest[o.name] = o.quaternion.clone(); } });
     g.add(m); m.updateMatrixWorld(true);
     const hd = new T.Vector3(), ft = new T.Vector3(), hp = new T.Vector3(); f.bones.head_end.getWorldPosition(hd); f.bones.LeftToeBase.getWorldPosition(ft);
     const k = 1.68 / Math.max(0.0001, hd.distanceTo(ft)); m.scale.multiplyScalar(k); m.updateMatrixWorld(true);
-    f.bones.Hips.getWorldPosition(hp); g.worldToLocal(hp); m.position.sub(hp); f.ready = true;
-    if (key === 'me') window.__bones = Object.keys(f.bones);
-  });
+    f.bones.Hips.getWorldPosition(hp); g.worldToLocal(hp); m.position.sub(hp); f.ready = true; bump();
+  }));
   const sh = new T.Mesh(new T.PlaneGeometry(1.5, 1.5), new T.MeshBasicMaterial({ map: SHT, transparent: true, opacity: 0.5, depthWrite: false })); sh.rotation.x = -Math.PI / 2; scene.add(sh); f.sh = sh;
   const ring = new T.Mesh(new T.RingGeometry(0.34, 0.36, 48), new T.MeshBasicMaterial({ color: markColor, transparent: true, opacity: 0.75, depthWrite: false })); ring.rotation.x = -Math.PI / 2; scene.add(ring); f.ring = ring; f.g2 = g;
   return f;
