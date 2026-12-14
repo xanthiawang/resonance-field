@@ -67,9 +67,9 @@ def main():
         moved = []  # 已经动过的目标文件
         try:
             for name in names:
-                moved.append(name)
                 if os.path.exists(os.path.join(EMBED, name)):
                     os.replace(os.path.join(EMBED, name), os.path.join(bak, name))
+                moved.append(name)  # 备份成功之后才记入，备份失败时不会误删旧文件
                 os.replace(os.path.join(tmp, 'manifest.json' if name == 'steps_manifest.json' else name), os.path.join(EMBED, name))
         except Exception:
             for name in moved:
