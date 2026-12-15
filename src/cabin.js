@@ -114,7 +114,7 @@ function aimBone(f, name, child, dir) {
 function basis(f) { f.g.getWorldQuaternion(qa); fw.set(0, 0, 1).applyQuaternion(qa); sd.set(1, 0, 0).applyQuaternion(qa); dn.set(0, -1, 0).applyQuaternion(qa); }
 const gl = V(), ep = V(), nn = V(), pl = V();
 const QC = [0, 1, 2].map(() => new T.Quaternion()), QT = new T.Quaternion();
-function reachArm(f, side, amt, target, palmOn = true) { // 两段骨骼求解：肩、肘、腕三点确定后，指尖落在目标上
+function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩、肘、腕三点确定后，指尖落在目标上
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
   const clip = f.act && f.act.float; // 有动作片段时：先按满权重解算，最后按 amt 从片段姿态过渡过去；放手时手臂不会直直伸出去
   if (clip && (!target || amt < 0.01)) return;
@@ -133,10 +133,10 @@ function reachArm(f, side, amt, target, palmOn = true) { // 两段骨骼求解�
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
   d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
-  if (target && w > 0.5 && f.palm && palmOn) { // 绕小臂转动手腕，让掌心朝向盘面
+  if (target && w > 0.5 && f.palm && palmW > 0.01) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
-    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2);
+    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2) * palmW;
     qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
   }
   if (clip && amt < 1) bs.forEach((b, i) => { QT.copy(b.quaternion); b.quaternion.slerpQuaternions(QC[i], QT, Math.max(0, amt)); });
@@ -299,7 +299,7 @@ window.cabinFrame = (time, dt) => {
   const wide = W > 1060; ccam.aspect = W / H; if (wide) ccam.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); else ccam.setViewOffset(W, H, 0, Math.round(H * 0.16), W, H);
   ccam.fov = wide ? 40 : 52; ccam.updateProjectionMatrix();
   goal.yaw = clamp(goal.yaw, -0.42, 0.42); goal.pitch = clamp(goal.pitch, -0.2, 0.3); goal.zoom = clamp(goal.zoom, 0.8, 1.7);
-  cs.th = lerp(cs.th, -goal.yaw, k); const nw = wide ? NW0 : NARROW[step]; cs.r = lerp(cs.r, cg.r * nw[1] / goal.zoom, k); cs.tx = lerp(cs.tx, cg.tx + nw[0], k); cs.ty = lerp(cs.ty, cg.ty, k);
+  cs.th = lerp(cs.th, -goal.yaw, k); const nw = wide || H <= W ? NW0 : NARROW[step]; cs.r = lerp(cs.r, cg.r * nw[1] / goal.zoom, k); cs.tx = lerp(cs.tx, cg.tx + nw[0], k); cs.ty = lerp(cs.ty, cg.ty, k);
   const tx = C.x + cs.tx, ty = C.y - LIFT * 0.5 + cs.ty + 0.12;
   ccam.position.set(tx + cs.r * Math.sin(cs.th), ty + 0.32 + goal.pitch * 1.6, C.z + cs.r * Math.cos(cs.th)); ccam.lookAt(tx, ty, C.z); ccam.updateMatrixWorld();
   plate.rotation.y = -0.06 + cs.th * 0.5; // 背景随视角轻微平移，保留一点纵深感
@@ -410,7 +410,8 @@ window.cabinFrame = (time, dt) => {
       const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
       const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * (solo ? 0.4 : 0.6));
       const loose = (zone >= 0 && !solo && it !== cur && it !== want) || (solo && f.rest2[j] > 0.5); // 空着的手不转手腕去对盘面
-      reachArm(f, side, f.arm[j], tw2, !loose);
+      if (!f.pw) f.pw = [1, 1]; f.pw[j] = lerp(f.pw[j], loose ? 0 : 1, k === 1 ? 1 : 1 - Math.pow(0.003, d)); // 掌心朝盘面的转动逐渐加上或去掉，手腕不突然翻
+      reachArm(f, side, f.arm[j], tw2, f.pw[j]);
       if (play && !me1 && j === act && f.arm[j] > 0.5 && (it === cur || it === want)) { // 两位旅伴：身体跟着正在弹的那只手漂过去，保证够得着；空着的手不带动身体
         f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(v3);
         v3.sub(f.g.position); if (!f.follow) f.follow = V(); f.follow.copy(tw1).sub(v3).sub(IDEAL[n]);
