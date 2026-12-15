@@ -106,7 +106,7 @@ dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
 @media(max-width:1060px) and (orientation:landscape){
  #cabin{--vw:min(calc(52vw - var(--gutter)),calc((100dvh - var(--head) - 200px) * 16 / 9));--vl:calc(100vw - var(--gutter) - var(--vw))}
  #cabin.vid #cStory{right:auto;width:40vw;top:calc(var(--head) + 66px);bottom:calc(var(--head) + 84px);max-height:none}
- #cVid{top:calc(var(--head) + 70px)}#cVidCap{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cabin.vid #cView{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px);right:var(--gutter)}#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}
+ #cVid{top:calc(var(--head) + 70px)}#cVidCap{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cabin.vid #cView{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px);right:var(--gutter)}#cVidCap{left:auto;right:calc(var(--gutter) + 122px)} /* 横屏：提示靠右贴着带文字的开关（宽 114px），中间留 8px */#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}
 }
 @media(max-width:1060px) and (orientation:landscape) and (max-height:370px){ /* 矮横屏视频窄：开关只留图标，提示字小一号、靠右贴着开关，可以伸到视频左边的空白里 */
  #cabin.vid #cView{padding:5px}#cabin.vid #cView span{display:none}
