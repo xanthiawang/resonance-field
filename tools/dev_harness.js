@@ -118,3 +118,26 @@ window.__stab = (steps, frames = 600) => {
   }
   return res;
 };
+
+// 合奏步骤：三个人各自声部的音有没有手按到（偏差大于 6 cm 记一次没按到），以及不同人的手、陈远的手和头之间最近的距离
+window.__probeAll = (st, frames = 600) => {
+  __restoreScore(); const D = cabinDebug, V3 = D.me.g.position.constructor, P = {}, h = new V3(), t = new V3();
+  const who = { me: 0, fb: 1, fa: 2 }; ['me', 'fa', 'fb'].forEach(n => P[n] = [new V3(), new V3()]);
+  D.go(st); __tick(90);
+  const m = { fbfa: 9, fbme: 9, fame: 9, fbLR: 9, fbHead: 9, deepFb: -1 }, miss = { me: 0, fa: 0, fb: 0 }, notes = { me: 0, fa: 0, fb: 0 }, open = [];
+  let last = Math.floor(elapsed / beat);
+  const dmin = (a, b) => Math.min(...P[a].flatMap(x => P[b].map(y => x.distanceTo(y))));
+  for (let i = 0; i < frames; i++) {
+    __tick(1);
+    for (const n in P) { D[n].bones.LeftHand.getWorldPosition(P[n][0]); D[n].bones.RightHand.getWorldPosition(P[n][1]); }
+    m.fbfa = Math.min(m.fbfa, dmin('fb', 'fa')); m.fbme = Math.min(m.fbme, dmin('fb', 'me')); m.fame = Math.min(m.fame, dmin('fa', 'me')); m.fbLR = Math.min(m.fbLR, P.fb[0].distanceTo(P.fb[1]));
+    D.fb.bones.Head.getWorldPosition(h); m.fbHead = Math.min(m.fbHead, P.fb[0].distanceTo(h), P.fb[1].distanceTo(h));
+    for (const x of P.fb) if (Math.hypot(x.x, x.y - __CY) < 0.6) m.deepFb = Math.max(m.deepFb, -2.13 - x.z);
+    const nb = Math.floor(elapsed / beat);
+    if (nb !== last) { for (const n in who) { const k = score[who[n]][nb % 64]; if (k >= 0 && state.tracks[who[n]] && D[n].g.visible) open.push({ n, k, left: 4, best: 9 }); } last = nb; }
+    for (const o of open) { t.copy(data[who[o.n]][o.k].pos); t.z = 0.125; body.localToWorld(t); o.best = Math.min(o.best, ...P[o.n].map(x => Math.abs(x.distanceTo(t) - 0.15))); o.left--; }
+    while (open.length && open[0].left <= 0) { const o = open.shift(); notes[o.n]++; if (o.best > 0.06) miss[o.n]++; }
+  }
+  for (const k in m) m[k] = +m[k].toFixed(3);
+  return { ...m, miss, notes };
+};
