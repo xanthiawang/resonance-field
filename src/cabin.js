@@ -162,6 +162,9 @@ function headLook(f, target, amt) { // 头转向注视点，角度有上限
   qa.setFromUnitVectors(fw, d1); bn.parent.getWorldQuaternion(qp); qi.copy(qp).invert(); bn.quaternion.copy(qi).multiply(qa).multiply(qp).multiply(f.rest.Head);
 }
 const tw1 = V(), tw2 = V(), tw3 = V(), lk = V();
+/* 林澈弹每个旋律键时身体相对站位的平移 dx dy dz、收腿程度、整体前倾、腿向后飘的程度、转身角度、侧倾角度；用脚本在真实骨骼上测出来，保证够得着、不穿盘、不穿地 */
+const KEYPOSE = [[0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0], [0, 0, 0, 0.9, 0, 0, 0, 0]];
+const ZONE = 3; // 左手弹 0–3 号键，右手弹 4–8 号键
 
 /* ---------- 采样光点 ---------- */
 function stream(color, n, size) {
@@ -279,7 +282,7 @@ window.cabinFrame = (time, dt) => {
     const solo = me1 && step >= 3 && !!state.tracks[0]; // 林澈弹旋律：直身、收腿、整体前探，不弯腰
     /* 位置：弹簧驱动，有加减速和轻微回弹 */
     const K = me1 ? 26 : 15, Cd = me1 ? 8.5 : 6.2; v3.set(p[0], HIP + p[1], p[2]);
-    if (solo && f.shift) { v3.add(f.shift); v3.x = Math.min(v3.x, C.x - 0.5); v3.y = Math.max(v3.y, FLOOR + 0.42); v3.z = Math.max(v3.z, C.z + 0.3); }
+    if (solo && f.kp) { v3.x += f.kp[0]; v3.y += f.kp[1]; v3.z += f.kp[2]; v3.y = Math.max(v3.y, FLOOR + 0.3); v3.z = Math.max(v3.z, C.z + 0.2); }
     if (f.follow) { // 身体跟着演奏的手漂过去，手臂始终够得着
       v3.lerp(f.follow, 0.9); if (me1) v3.x = Math.min(v3.x, C.x - (solo ? 0.45 : 0.6)); if (n === 'fa') v3.x = Math.max(v3.x, C.x + 0.55);
       v3.y = Math.max(v3.y, FLOOR + (solo ? 0.42 : 0.5)); if (!inv) v3.z = Math.max(v3.z, C.z + (solo ? 0.2 : 0.22));
@@ -289,10 +292,10 @@ window.cabinFrame = (time, dt) => {
     basis(f); const vf = f.vel.dot(fw), vs = f.vel.dot(sd);
     const pulse = flashes[ROLE[n]] || 0, playing = step >= 3 && p[5] > 0.5;
     /* 朝向：随速度前倾侧倾，失重中缓慢漂转，击键时身体轻点 */
-    f.g.rotation.order = 'YXZ'; const yaw = (p[6] == null ? Math.atan2(C.x - f.pos.x, C.z + 0.12 - f.pos.z) : p[6]) + Math.sin(tAll * 0.31 + idx) * 0.04 * drift;
+    f.g.rotation.order = 'YXZ'; const yaw = (p[6] == null ? (solo ? Math.atan2(C.x - p[0], C.z + 0.12 - p[2]) + (f.kp ? f.kp[6] : 0) : Math.atan2(C.x - f.pos.x, C.z + 0.12 - f.pos.z)) : p[6]) + Math.sin(tAll * 0.31 + idx) * 0.04 * drift;
     f.g.rotation.y = lerp(f.g.rotation.y, yaw, k);
-    f.g.rotation.z = lerp(f.g.rotation.z, p[3] + Math.sin(tAll * 0.45 + idx * 2) * 0.035 * drift - (inv ? 0 : clamp(vs * 0.3, -0.25, 0.25)), k);
-    const pitch = solo ? 0.1 + (f.dive || 0) + clamp(vf * 0.15, -0.1, 0.12) + (playing ? pulse * 0.03 : 0)
+    f.g.rotation.z = lerp(f.g.rotation.z, p[3] + (solo && f.kp ? f.kp[7] : 0) + Math.sin(tAll * 0.45 + idx * 2) * 0.035 * drift - (inv ? 0 : clamp(vs * 0.3, -0.25, 0.25)), k);
+    const pitch = solo ? 0.1 + (f.kp ? f.kp[4] : 0) + clamp(vf * 0.15, -0.1, 0.12) + (playing ? pulse * 0.03 : 0)
       : p[8] - (f.w && f.w.float ? f.w.float * (inv ? 0.25 : 0.5) : 0) + (inv ? 0 : clamp(vf * 0.3, -0.2, 0.26)) + (playing ? pulse * 0.03 : 0);
     f.g.rotation.x = lerp(f.g.rotation.x, pitch, k);
     f.sh.position.x = f.g.position.x; f.sh.position.z = f.g.position.z; f.sh.material.opacity = clamp(1.1 - (f.g.position.y - HIP) * 0.9, 0.2, 1);
@@ -302,37 +305,50 @@ window.cabinFrame = (time, dt) => {
     if (clip) { for (const nm in f.act) { f.w[nm] = k === 1 ? +(nm === clip) : lerp(f.w[nm], +(nm === clip), 1 - Math.pow(0.03, d)); f.act[nm].setEffectiveWeight(f.w[nm]); } f.mixer.update(REDUCED ? 0 : d); }
     f.g.updateMatrixWorld(true); basis(f);
     f.swing = (Math.sin(tAll * 1.1 + idx) * 0.05 - clamp(vf * 0.35, -0.3, 0.3)) * drift + (me1 && step === 0 ? flashes[0] * 0.12 : 0);
-    floatLegs(f, tAll, idx, (solo ? 0.9 + Math.sin(tAll * 0.5) * 0.05 : clip ? 0.05 : f.crouch) + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : clamp(vf * (solo ? 0.2 : 0.45), -0.15, 0.4));
+    floatLegs(f, tAll, idx, (solo ? (f.kp ? f.kp[3] : 0.9) + Math.sin(tAll * 0.5) * 0.05 : clip ? 0.05 : f.crouch) + (playing ? pulse * 0.03 : 0), inv ? Math.sin(tAll * 0.6) * 0.08 : solo && f.kp ? f.kp[5] + clamp(vf * 0.2, -0.15, 0.3) : clamp(vf * 0.45, -0.15, 0.4));
     if (solo) { // 收腿后脚不能穿地：量一下最低的脚，必要时整个人往上浮
       f.g.updateMatrixWorld(true); let low = 1e9; ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].forEach(b => { if (f.bones[b]) { f.bones[b].getWorldPosition(v3); low = Math.min(low, v3.y); } });
       const lift = FLOOR + 0.05 - low; if (lift > 0) { f.g.position.y += lift; f.pos.y += lift; f.g.updateMatrixWorld(true); }
     }
     if (!clip) spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
     else if (solo) upright(f, 0.1 + pulse * 0.05 + Math.sin(tAll * 1.6 + idx) * 0.01 * drift, groove * 0.03 * drift);
-    /* 双手：每人用自己的手弹自己的声部，手和手臂不分开。演奏时手提前移到下一个要响的键，响时按下；离得近的那只手去按 */
+    /* 双手：每人用自己的手弹自己的声部，手和手臂不分开。正在按的手按满半拍再走，下一个音若归另一只手，它提前过去等着 */
     const play = !!state.tracks[ROLE[n]] && (me1 ? step >= 3 : step >= 4);
     const list = data[ROLE[n]], lim = me1 ? (play ? 9 : 5) : list.length;
     if (!f.tgt[0]) { f.tgt = [list[me1 ? 0 : n === 'fa' ? 3 : 1], list[me1 ? 2 : n === 'fa' ? 1 : 3]]; f.want = null; }
-    let want = null;
-    if (play) { const now = Math.floor(elapsed / beat), part = score[ROLE[n]]; for (let j = 1; j <= 8; j++) { const kk = part[(now + j) % 64]; if (kk >= 0 && kk < lim) { want = list[kk]; break; } } }
-    else for (let j = 0; j < lim; j++) if (list[j].amt > 0.6 && (!want || list[j].amt > want.amt)) want = list[j];
+    let want = null, cur = null;
+    const now = Math.floor(elapsed / beat), half = elapsed / beat - now > 0.5;
+    if (play) {
+      const part = score[ROLE[n]], k0 = part[now % 64]; if (k0 >= 0 && k0 < lim) cur = list[k0];
+      for (let j = 1; j <= 8; j++) { const kk = part[(now + j) % 64]; if (kk >= 0 && kk < lim) { want = list[kk]; break; } }
+    } else for (let j = 0; j < lim; j++) if (list[j].amt > 0.6 && (!want || list[j].amt > want.amt)) want = list[j];
     if (me1 && step === 3 && next >= 0 && next < lim) want = list[next];
-    if (want && want !== f.want && want !== f.tgt[0] && want !== f.tgt[1]) {
-      body.localToWorld(tw1.copy(want.pos)); const dL = f.arm[0] > 0.5 ? f.aim[0].distanceTo(tw1) : 1e9, dR = f.arm[1] > 0.5 ? f.aim[1].distanceTo(tw1) : 1e9; f.ah = dL < dR ? 0 : 1; f.tgt[f.ah] = want;
+    const near = it => { body.localToWorld(tw1.copy(it.pos)); const dL = f.arm[0] > 0.5 ? f.aim[0].distanceTo(tw1) : 1e9, dR = f.arm[1] > 0.5 ? f.aim[1].distanceTo(tw1) : 1e9; return dL < dR ? 0 : 1; };
+    const pick = it => solo ? (list.indexOf(it) <= ZONE ? 0 : 1) : near(it);
+    const hold = cur ? (f.tgt[0] === cur ? 0 : f.tgt[1] === cur ? 1 : -1) : -1;
+    if (hold >= 0) f.ah = hold; else if (cur) { f.ah = pick(cur); f.tgt[f.ah] = cur; }
+    if (want && want !== f.tgt[0] && want !== f.tgt[1]) {
+      const h = pick(want);
+      if (!(cur && f.tgt[h] === cur && !half)) { f.tgt[h] = want; if (!cur) f.ah = h; }
     }
+    if (f.ah == null) f.ah = 1;
     f.want = want;
     hands[ROLE[n]].root.visible = false; f.bones.RightHand.scale.setScalar(1); f.bones.LeftHand.scale.setScalar(1);
-    if (!play) { f.follow = null; f.dive = 0; f.shift = null; }
-    if (solo) { // 林澈：身体按要弹的键平移一部分、按键的高低前倾，只看键的位置，不随自身姿态反馈
-      const kk = f.want || f.tgt[f.ah != null ? f.ah : 1]; body.localToWorld(tw3.copy(kk.pos)); const ky = tw3.y;
-      if (!f.shift) f.shift = V();
-      f.shift.lerp(tw3.set((tw3.x + 0.4) * 0.35, (ky + 0.1) * 0.45, 0), k === 1 ? 1 : 1 - Math.pow(0.1, d));
-      f.dive = lerp(f.dive || 0, clamp((HIP + p[1] + 0.45 + f.shift.y - ky - 0.35) * 0.8, 0, 0.4), k === 1 ? 1 : 1 - Math.pow(0.05, d));
+    if (!play) { f.follow = null; f.kp = null; }
+    if (solo) { // 林澈：身体姿态取正在弹和下一个要弹的键的平均，只看键号，不随自身姿态反馈
+      const ia = cur ? list.indexOf(cur) : -1, ib = want ? list.indexOf(want) : -1, ic = ia >= 0 ? ia : ib >= 0 ? ib : list.indexOf(f.tgt[f.ah]);
+      const A = KEYPOSE[ic], B = KEYPOSE[ia >= 0 && ib >= 0 ? ib : ic];
+      if (!f.kp) f.kp = [0, 0, 0, f.crouch || 0.9, 0, 0, 0, 0];
+      for (let i = 0; i < 8; i++) f.kp[i] = lerp(f.kp[i], (A[i] + B[i]) / 2, k === 1 ? 1 : 1 - Math.pow(0.05, d));
     }
     const sp = 1 - Math.pow(0.0004, d), act = f.ah != null && f.arm[f.ah] > 0.5 ? f.ah : 1;
     [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
       const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
       if (me1 && j === 1 && step === 1) tw1.set(-0.86, 0.3, 0.125); if (me1 && j === 1 && step === 2) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004);
+      if (solo && it !== cur && it !== want) { // 空着的那只手扶住离肩最近的盘缘，失重里稳住身体
+        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); body.worldToLocal(tw1);
+        let th = Math.atan2(tw1.y, tw1.x); if (th < 0) th += Math.PI * 2; th = clamp(th, 1.9, 4.4); tw1.set(Math.cos(th) * 0.91, Math.sin(th) * 0.91, 0.125);
+      }
       body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
       const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * 0.6);
       reachArm(f, side, f.arm[j], tw2);
@@ -368,5 +384,5 @@ window.cabinFrame = (time, dt) => {
   });
 };
 setAuto(false);
-window.cabinDebug = { setAuto, go, ccam, me, fa, fb, POSE, holder, plate, cs, cg };
+window.cabinDebug = { setAuto, go, ccam, me, fa, fb, POSE, holder, plate, cs, cg, KEYPOSE };
 })();
