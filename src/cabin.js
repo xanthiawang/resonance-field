@@ -289,6 +289,7 @@ window.cabinExit = () => {
 
 /* ---------- 每帧 ---------- */
 let tAll = 0;
+const NW0 = [0, 1], NARROW = [[-0.75, 1.25], [-0.2, 1], [0, 1], [-0.2, 1], [0, 1], [0, 1]]; // 竖屏时镜头左移（第 1 步再拉远一些），站在左边的林澈不出画
 window.cabinFrame = (time, dt) => {
   tAll += dt; stepT += dt;
   if (vidOn && (vid.paused || !vTap.hidden)) stepT = Math.min(stepT, 0.5); // 等用户点按时不计时
@@ -298,7 +299,7 @@ window.cabinFrame = (time, dt) => {
   const wide = W > 1060; ccam.aspect = W / H; if (wide) ccam.setViewOffset(W, H, -Math.round(W * 0.13), 0, W, H); else ccam.setViewOffset(W, H, 0, Math.round(H * 0.16), W, H);
   ccam.fov = wide ? 40 : 52; ccam.updateProjectionMatrix();
   goal.yaw = clamp(goal.yaw, -0.42, 0.42); goal.pitch = clamp(goal.pitch, -0.2, 0.3); goal.zoom = clamp(goal.zoom, 0.8, 1.7);
-  cs.th = lerp(cs.th, -goal.yaw, k); cs.r = lerp(cs.r, cg.r / goal.zoom, k); cs.tx = lerp(cs.tx, cg.tx, k); cs.ty = lerp(cs.ty, cg.ty, k);
+  cs.th = lerp(cs.th, -goal.yaw, k); const nw = wide ? NW0 : NARROW[step]; cs.r = lerp(cs.r, cg.r * nw[1] / goal.zoom, k); cs.tx = lerp(cs.tx, cg.tx + nw[0], k); cs.ty = lerp(cs.ty, cg.ty, k);
   const tx = C.x + cs.tx, ty = C.y - LIFT * 0.5 + cs.ty + 0.12;
   ccam.position.set(tx + cs.r * Math.sin(cs.th), ty + 0.32 + goal.pitch * 1.6, C.z + cs.r * Math.cos(cs.th)); ccam.lookAt(tx, ty, C.z); ccam.updateMatrixWorld();
   plate.rotation.y = -0.06 + cs.th * 0.5; // 背景随视角轻微平移，保留一点纵深感
