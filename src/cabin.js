@@ -28,7 +28,7 @@ const STEPS = [
 ];
 
 /* ---------- 场景 ---------- */
-const LIFT = 0.3; // 舱里的合奏盘装在加长的立柱上，比原模型高 0.3 m，最低的键人漂着也够得着，和步骤视频里的高度一致
+const LIFT = 0.45; // 舱里的合奏盘装在加长的立柱上，比原模型高 0.45 m，最低的键人漂着也够得着，和步骤视频里的高度一致
 const S = 0.56, C = V(0, LIFT, -2.2), FLOOR = C.y - LIFT - 1.32 * S, EYE = FLOOR + 1.5;
 const cscene = new T.Scene(), ccam = new T.PerspectiveCamera(40, 1, 0.05, 80), herCam = camera;
 cscene.add(new T.HemisphereLight(0xf4f7ff, 0x8a8f9c, 0.95));
@@ -89,11 +89,10 @@ const HIP = FLOOR + 0.98; // 站立时髋部高度
 /* 每步 [x, 髋高偏移, z, 侧倾, 左臂, 右臂] */
 const POSE = {
   me: [[-1.75, 0.03, -2.5, 0, 0, 0, null, 0, 0.03], [-0.84, 0.02, -1.93, 0, 0, 1, null, 0, 0.1], [-0.8, 0.0, -1.9, 0, 0, 1, null, 0, 0.2], [-0.8, -0.4, -1.86, 0, 1, 1, null, 0.9, 0.1], [-0.8, -0.4, -1.86, 0, 1, 1, null, 0.9, 0.1], [-0.8, -0.38, -1.86, 0, 0, 1, null, 0.9, 0.1]],
-  fa: [null, null, null, [1.75, 0.04, -2.35, 0, 0, 0, -0.9, 0, 0.02], [0.86, 0.03, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.88, 0.04, -1.93, 0, 0, 1, null, 0.03, 0.1]],
-  fb: [null, null, null, null, [0.3, 1.13, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15, -1.9, -2.58, 1, 1, Math.PI, 0, 0]],
+  fa: [null, null, null, [1.75, 0.04, -2.35, 0, 0, 0, -0.9, 0, 0.02], [0.86, 0.03 + LIFT, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.88, 0.04 + LIFT, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  fb: [null, null, null, null, [0.3, 1.13 + LIFT, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15 + LIFT, -1.9, -2.58, 1, 1, Math.PI, 0, 0]], // 两位旅伴随盘一起抬高
 };
-const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
-/* 演奏的那只手换成原页面里做好按键手型、跟乐谱同步的手，接在人物手腕上 */
+const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75 + LIFT, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
 const IDEAL = { me: V(0.3, -0.16, -0.2), fa: V(-0.3, -0.16, -0.2), fb: V(-0.04, -0.4, -0.16) }; // 肩到腕的舒适伸展
 const SKIN = { me: 0xe3b392, fa: 0xecc0a0, fb: 0x8a593a }, WHO = ['me', 'fb', 'fa'];
 const handFx = hands.map((h, t) => ({ skin: new T.MeshStandardMaterial({ color: SKIN[WHO[t]], roughness: 0.72, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.45 }), ch: h.arm.children.map(o => ({ o, mat: o.material })) }));
@@ -164,16 +163,16 @@ function headLook(f, target, amt) { // 头转向注视点，角度有上限
 }
 const tw1 = V(), tw2 = V(), tw3 = V(), lk = V();
 /* 林澈弹每个旋律键时身体相对站位的平移 dx dy dz、收腿程度、整体前倾、腿向后飘的程度、转身角度、侧倾角度；用脚本在真实骨骼上测出来，保证够得着、不穿盘、不穿地 */
-const KEYPOSE = [
-  [-0.092, 0.272, 0.168, 0.666, 0.015, 0.232, 0.389, -0.138],
-  [-0.108, 0.296, 0.152, 0.566, 0.043, 0.322, 0.414, -0.178],
-  [-0.148, 0.192, 0.166, 0.618, 0.053, 0.895, 0.341, -0.289],
-  [-0.133, 0.162, 0.084, 0.616, 0.2, 0.369, 0.369, -0.177],
-  [-0.135, 0.17, 0.123, 0.566, 0.229, 0.537, 0.422, -0.376],
-  [-0.072, 0.035, 0.051, 0.516, 0.295, 0.176, 0.354, -0.37],
-  [0, 0.05, 0.06, 1.25, 0.4, 0.2, 0.54, -0.44],
-  [0.05, 0.01, 0.09, 1.324, 0.5, 0.286, 0.537, -0.46],
-  [0.06, 0, 0.09, 1.324, 0.56, 0.286, 0.537, -0.47]]; // 6–8 号键留了约 2 cm 余量，播放中身体略滞后也按得到
+const KEYPOSE = [ // 0 号键（左上）到 8 号键（正下方）之间线性过渡：越往下，身体越低、越前倾、越转向盘底，旋律上下走时动作连贯
+  [0.026, 0.252, 0.334, 0.804, 0.079, 0.087, 0.079, -0.25],
+  [0.023, 0.216, 0.353, 0.785, 0.114, 0.168, 0.143, -0.237],
+  [0.019, 0.181, 0.323, 0.766, 0.149, 0.249, 0.208, -0.223],
+  [0.016, 0.145, 0.262, 0.748, 0.184, 0.329, 0.272, -0.21],
+  [0.012, 0.11, 0.202, 0.729, 0.219, 0.41, 0.336, -0.197],
+  [0.009, 0.074, 0.162, 0.71, 0.254, 0.491, 0.401, -0.183],
+  [0.005, 0.039, 0.131, 0.692, 0.289, 0.572, 0.465, -0.17],
+  [0.002, 0.003, 0.111, 0.673, 0.324, 0.652, 0.53, -0.157],
+  [-0.001, -0.032, 0.041, 0.654, 0.358, 0.733, 0.594, -0.143]];
 const ZONE = 3; // 左手弹 0–3 号键，右手弹 4–8 号键
 
 /* ---------- 采样光点 ---------- */
@@ -361,7 +360,7 @@ window.cabinFrame = (time, dt) => {
     if (f.ah == null) f.ah = 1;
     f.want = want;
     hands[ROLE[n]].root.visible = false; f.bones.RightHand.scale.setScalar(1); f.bones.LeftHand.scale.setScalar(1);
-    if (!play) { f.follow = null; f.kp = null; f.lastK = null; }
+    if (!play) { f.follow = null; f.kp = null; f.lastK = null; f.rest2 = null; }
     if (solo) { // 林澈：身体先停在刚弹的键的姿态，下一个音前三拍开始转向下一个键的姿态，只看键号，不随自身姿态反馈
       const ia = cur ? list.indexOf(cur) : -1, ib = want ? list.indexOf(want) : -1; if (ia >= 0) f.lastK = ia;
       const ka = ia >= 0 ? ia : f.lastK != null ? f.lastK : ib >= 0 ? ib : 0, kb = ib >= 0 ? ib : ka;
@@ -373,13 +372,10 @@ window.cabinFrame = (time, dt) => {
     [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
       const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
       if (me1 && j === 1 && step === 1) tw1.set(-0.86, 0.3, 0.125); if (me1 && j === 1 && step === 2) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004);
-      if (solo && it !== cur && it !== want) { // 空着的那只手扶住离肩最近的盘缘，失重里稳住身体
-        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); body.worldToLocal(tw1);
-        let th = Math.atan2(tw1.y, tw1.x); if (th < 0) th += Math.PI * 2; th = clamp(th, 1.9, 4.4); tw1.set(Math.cos(th) * 0.91, Math.sin(th) * 0.91, 0.125);
-      }
+      const idle = solo && it !== cur && it !== want; if (!f.rest2) f.rest2 = [0, 0]; f.rest2[j] = lerp(f.rest2[j], idle ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(idle ? 0.05 : 0.0002, d)); // 空着的手慢慢放松垂下，轮到它时很快抬起来
       body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
       const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * (solo ? 0.4 : 0.6));
-      reachArm(f, side, f.arm[j], tw2);
+      reachArm(f, side, f.arm[j] * (1 - 0.94 * (solo ? f.rest2[j] : 0)), tw2);
       if (play && !me1 && j === act && f.arm[j] > 0.5) { // 两位旅伴：身体跟着正在弹的那只手漂过去，保证够得着
         f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(v3);
         v3.sub(f.g.position); if (!f.follow) f.follow = V(); f.follow.copy(tw1).sub(v3).sub(IDEAL[n]);

@@ -15,7 +15,9 @@ window.__CY = cabinDebug.holder.position.y; // 盘心高度
 window.__tick = (n, dt = 1000 / 30) => {
   const cs = cabinDebug.cs, cg = cabinDebug.cg; // 页面隐藏后补跑的那一帧真实 draw 会把时钟拨回去，镜头变成 NaN；这里把镜头拉回目标值
   if (!isFinite(cs.r + cs.th + cs.tx + cs.ty)) Object.assign(cs, { r: cg.r / goal.zoom, th: -goal.yaw, tx: cg.tx, ty: cg.ty });
+  lastRender = __T / 1000; // 中间若有页面自己补跑的一帧，先把时钟对回来
   for (let i = 0; i < n; i++) { __T += dt; draw(__T); }
+  lastRender = 0; // 调用之间如果浏览器补跑一帧真实 draw，dt 会算成 0，不会倒拨时钟
 };
 window.__cap = async (dir, name) => { const u = renderer.domElement.toDataURL('image/jpeg', 0.88); await fetch(`/save?dir=${dir}&name=${name}`, { method: 'POST', body: u }); };
 window.__saved0 = score[0].slice();
@@ -46,7 +48,7 @@ window.__measure = k => { // 林澈弹 k 号键时：主手腕到键的距离减
 window.__evalPose = (k, c, n = 45) => { const f = cabinDebug.me; f.kp = c.slice(); cabinDebug.KEYPOSE[k] = c.slice(); __tick(n); return __measure(k); };
 
 // 求每个键的身体姿态：随机搜索 + 局部收缩，每个候选稳定 30 帧后取 4 次测量里最差的一次
-window.__R = [[-0.3, 0.4], [-0.4, 0.3], [-0.1, 0.4], [0.4, 1.4], [0, 0.45], [-0.15, 1.0], [-0.6, 0.6], [-0.4, 0.4]];
+window.__R = [[-0.3, 0.4], [-0.4, 0.4], [-0.1, 0.4], [0.4, 1.4], [0, 0.3], [-0.15, 0.8], [-0.4, 0.6], [-0.25, 0.25]];
 window.__base = (m, c) => { const FL = -0.74; return 10 * Math.max(0, Math.abs(m.errA) - 0.025) + 10 * Math.max(0, m.extA - 0.95) + 1.5 * Math.max(0, m.errI - 0.06) + Math.max(0, m.extI - 0.98) + 2 * Math.max(0, 0.35 - m.extI) + 60 * m.pen + 30 * (m.occ || 0) + (m.low < FL + 0.055 ? 1 : 0) + 0.4 * Math.hypot(c[0], c[1], c[2]) + 0.35 * c[4] + 0.12 * Math.abs(c[5]) + 0.15 * Math.abs(c[3] - 0.6) + 0.15 * Math.abs(c[6]) + 0.2 * Math.abs(c[7] || 0); };
 window.__cost = __base; window.__best = window.__best || {};
 window.__evalRobust = (k, c) => {
@@ -69,7 +71,7 @@ window.__solve = (k, seeds = [], nRand = 100, nb = null) => {
 };
 
 // 前倾程度随键往下逐渐加深，旋律上下走时身体跟着起伏，不会在相邻键之间突然直起或趴下
-window.__DIVE = [0.05, 0.07, 0.1, 0.14, 0.2, 0.26, 0.32, 0.38, 0.42];
+window.__DIVE = [0.03, 0.04, 0.06, 0.08, 0.12, 0.16, 0.2, 0.24, 0.27];
 window.__solveD = (k, nb, nRand = 80) => {
   const keep = __R.map(r => r.slice()); __R[4] = [Math.max(0, __DIVE[k] - 0.06), __DIVE[k] + 0.06];
   const seeds = nb ? [nb.map((v, i) => i === 4 ? __DIVE[k] : v)] : [];
