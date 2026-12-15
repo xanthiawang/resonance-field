@@ -136,7 +136,7 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)); // 肘部朝下、略朝外
   // 肘部方向每帧只朝算出来的方向转一部分；手臂几乎顺着参考方向伸时算出来的方向不可靠，就几乎不转，沿用上一帧，肘部不会突然翻到另一边
   if (!f.pole) f.pole = { L: V(), R: V() }; const pv = f.pole[side], pq = clamp((pl.length() - 0.05) / 0.25, 0, 1); pl.normalize();
-  if (pv.lengthSq() > 0.5) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) { pv.normalize(); pl.lerp(pv, 1 - pq * (1 - Math.pow(0.0005, f.dt || 0.033))).normalize(); } }
+  if (pv.lengthSq() > 0.5) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) { pv.normalize(); pl.lerp(pv, 1 - pq * (1 - Math.pow(0.0005, f.dt ?? 0.033))).normalize(); } }
   pv.copy(pl);
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, f.flipArm && f.flipArm[side]);
@@ -145,9 +145,9 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   if (target && w > 0.5 && f.palm && palmW > 0.01) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
-    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); if (!f.pa) f.pa = { L: 0, R: 0 };
-    ang += Math.round((f.pa[side] - ang) / (Math.PI * 2)) * Math.PI * 2; f.pa[side] = ang; // 角度接着上一帧算，不在正负 180° 处翻面
-    ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2) * palmW;
+    let ang = clamp(Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)), -2.2, 2.2); if (!f.pa) f.pa = {};
+    if (f.pa[side] != null) { const st = 10 * (f.dt ?? 0.033); ang = f.pa[side] + clamp(ang - f.pa[side], -st, st); } f.pa[side] = ang; // 手腕转角每秒最多转 10 弧度，需要的角度跨过正负 180° 时手腕平滑转过去，不会一帧翻面
+    ang = ang * Math.min(1, (w - 0.5) * 2) * palmW;
     qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
   }
   if (clip && amt < 1) bs.forEach((b, i) => { QT.copy(b.quaternion); b.quaternion.slerpQuaternions(QC[i], QT, Math.max(0, amt)); });
@@ -322,6 +322,7 @@ window.cabinFrame = (time, dt) => {
   [['me', me], ['fa', fa], ['fb', fb]].forEach(([n, f], idx) => {
     const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p;
     if (!f.vel) { f.vel = V(); f.pos = f.g.position.clone(); f.look = V(); f.tgt = [null, null]; }
+    if (!p || k === 1) { f.pa = null; f.pole = null; } // 隐藏或重新入舱后，手腕转角和肘部方向重新算起
     if (!p) { f.follow = null; hands[ROLE[n]].root.visible = false; const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = -1; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
     const inv = Math.abs(p[3]) > 1, me1 = n === 'me';
     const solo = me1 && step >= 3 && !!state.tracks[0]; // 林澈弹旋律：直身、收腿、整体前探，不弯腰
