@@ -127,7 +127,7 @@ function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、�
   pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
-  bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0); d1.copy(p0).addScaledVector(nn, 0).negate().add(p0); // 占位，下一行给出真实方向
+  bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
   d1.copy(target && amt > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
   if (target && amt > 0.5 && f.palm) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
@@ -151,10 +151,13 @@ function spine(f, lean, side) { // 脊柱分两段弯：前倾与左右摆
   dd.copy(dn).negate().addScaledVector(fw, lean * 0.5).addScaledVector(sd, side * 0.5).normalize(); aimBone(f, c[1], c[2], dd);
   dd.copy(dn).negate().addScaledVector(fw, lean).addScaledVector(sd, side).normalize(); aimBone(f, c[2], c[3], dd);
 }
-function upright(f, lean, side) { // 演奏时躯干挺直、略前倾，盖过漂浮片段的弯腰
+const QS = [0, 1, 2, 3, 4].map(() => new T.Quaternion());
+function upright(f, lean, side, wt = 1) { // 躯干挺直、略前倾，盖过漂浮片段的弯腰；wt 从 0 到 1 时逐渐过渡，不突然挺直
   if (!f.chain) spine(f, 0, 0); const c = f.chain; if (c.length < 4) return;
+  const bs = [c[0], c[1], c[2], c[3], 'Head'].map(n => f.bones[n]); bs.forEach((b, i) => b && QS[i].copy(b.quaternion));
   [[c[0], c[1], 0.35], [c[1], c[2], 0.7], [c[2], c[3], 1]].forEach(([a, b, w]) => { dd.copy(dn).negate().addScaledVector(fw, lean * w).addScaledVector(sd, side * w).normalize(); aimBone(f, a, b, dd); });
   if (f.bones.Head) { dd.copy(dn).negate().addScaledVector(fw, lean * 1.3).normalize(); aimBone(f, c[3], 'Head', dd); }
+  if (wt < 1) bs.forEach((b, i) => b && b.quaternion.slerpQuaternions(QS[i], b.quaternion.clone(), wt));
 }
 function headLook(f, target, amt) { // 头转向注视点，角度有上限
   const bn = f.bones.Head; if (!bn) return; bn.quaternion.copy(f.rest.Head); bn.updateWorldMatrix(true, false); bn.getWorldPosition(p0);
@@ -337,8 +340,9 @@ window.cabinFrame = (time, dt) => {
       f.g.updateMatrixWorld(true); let low = 1e9; ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].forEach(b => { if (f.bones[b]) { f.bones[b].getWorldPosition(v3); low = Math.min(low, v3.y); } });
       const lift = FLOOR + 0.05 - low; if (lift > 0) { f.g.position.y += lift; f.pos.y += lift; f.g.updateMatrixWorld(true); }
     }
+    f.uw = lerp(f.uw || 0, upr ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(0.002, d));
     if (!clip) spine(f, (playing ? 0.02 + pulse * 0.06 : 0.0) + Math.sin(tAll * 1.6 + idx) * 0.012 * drift, groove * (playing || step === 0 ? 0.04 : 0.012) * drift);
-    else if (upr) upright(f, 0.1 + pulse * 0.05 + Math.sin(tAll * 1.6 + idx) * 0.01 * drift, groove * 0.03 * drift);
+    else if (f.uw > 0.01) upright(f, 0.1 + pulse * 0.05 + Math.sin(tAll * 1.6 + idx) * 0.01 * drift, groove * 0.03 * drift, f.uw);
     /* 双手：每人用自己的手弹自己的声部，手和手臂不分开。正在按的手按住约三分之一拍再走，下一个音若归另一只手，它提前过去等着 */
     const play = !!state.tracks[ROLE[n]] && (me1 ? step >= 3 : step >= 4);
     const list = data[ROLE[n]], lim = me1 ? (play ? 9 : 5) : list.length;
