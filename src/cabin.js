@@ -209,12 +209,12 @@ function showVid() {
   vCap.hidden = true;
   if (!vidOn) { vid.pause(); vTap.hidden = true; return; }
   if (vid.dataset.s !== String(step)) { vid.src = vurl(step); vid.dataset.s = step; }
-  vid.loop = !auto; vid.currentTime = 0; playVid();
+  vid.loop = false; vid.currentTime = 0; playVid(); // 每段 2 秒只放一遍，停在最后一帧；再点这一步会重放
 }
 vid.onended = () => { if (auto && vidOn) go(step + 1); };
-/* 第 6 步：手环点按（约 2.5 秒）后补一行保存提示，视频里只有进度条、没有对勾 */
+/* 第 6 步：视频放到 1 秒（他看着手环）时补一行保存提示，视频里只有进度条、没有对勾 */
 const vCap = $('cVidCap');
-vid.ontimeupdate = () => { vCap.hidden = !(vidOn && step === 5 && vid.currentTime > 2.6); };
+vid.ontimeupdate = () => { vCap.hidden = !(vidOn && step === 5 && vid.currentTime > 1); };
 vid.onerror = () => { if (!vidOn) return; vidOn = false; showVid(); toast('情景视频无法播放，已切换到 3D 舱内'); };
 vTap.onclick = playVid;
 $('cView').onclick = () => { vidOn = !vidOn; stepT = 0; showVid(); };
@@ -237,7 +237,7 @@ function go(i) {
   cg.r = s.cam[0]; cg.tx = s.cam[2]; cg.ty = s.cam[3]; Object.assign(goal, { yaw: -s.cam[1], pitch: 0, zoom: 1 }); state.spin = false;
   showVid();
 }
-function setAuto(v) { auto = v; vid.loop = !v; $('cPlay').innerHTML = icon(v ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', v ? '暂停自动播放' : '自动播放六步'); $('cPlay').title = v ? '暂停自动播放' : '自动播放六步'; }
+function setAuto(v) { auto = v; $('cPlay').innerHTML = icon(v ? 'pause' : 'play'); $('cPlay').setAttribute('aria-label', v ? '暂停自动播放' : '自动播放六步'); $('cPlay').title = v ? '暂停自动播放' : '自动播放六步'; }
 $('cPlay').onclick = () => { setAuto(!auto); if (auto) { stepT = 0; toast(vidOn ? '每段视频播完切到下一步' : '每 ' + STEP_SEC + ' 秒切到下一步'); if (vidOn) { vid.currentTime = 0; playVid(); }; } };
 $('cLbl').onclick = () => { showLbl = !showLbl; $('cLbl').setAttribute('aria-pressed', showLbl); $('cPoints').hidden = !showLbl; };
 addEventListener('keydown', e => { if (state.mode !== 'cabin' || e.target.closest('dialog')) return; if (e.key === 'ArrowRight') { setAuto(false); go(step + 1); } if (e.key === 'ArrowLeft') { setAuto(false); go(step - 1); } });

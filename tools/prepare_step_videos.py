@@ -4,6 +4,7 @@
 # meta.json 形如 {"1": {"video_task": "...", "frame_task": "...", "model": "...", "credits": 206,
 #                      "frame_prompt": "...", "video_prompt": "...", "refs": ["room", "disc", ...]}, ...}
 # 版本名不含 standin 时，meta.json 必须给出六段的 video_task 和 frame_task。
+# meta.json 某段写了 "trim": [起点秒, 时长秒] 时，只截取这一段（例如每步只留 2 秒的关键动作）。
 # 六段全部转码并校验通过后才替换 build/embed 里的文件，中途失败不会留下半新半旧的一组。
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -44,18 +45,21 @@ def main():
             if not os.path.exists(s):
                 raise SystemExit(f'缺少源视频：{s}')
             out = os.path.join(tmp, f'step{k}.mp4')
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', s,
+            trim = meta.get(str(k), {}).get('trim')
+            cut = ['-ss', str(trim[0]), '-t', str(trim[1])] if trim else []  # 放在 -i 之后，逐帧精确截取
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', s, *cut,
                             '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=24',
                             '-c:v', 'libx264', '-profile:v', 'high', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p',
                             '-movflags', '+faststart', '-an', out], check=True)
             m = probe(out)
             size = os.path.getsize(out)
-            if (m['w'], m['h']) != (1280, 720) or m['audio'] or not 3.5 <= m['sec'] <= 6.5 or size < 50_000:
+            lo, hi = (trim[1] - 0.15, trim[1] + 0.15) if trim else (3.5, 6.5)
+            if (m['w'], m['h']) != (1280, 720) or m['audio'] or not lo <= m['sec'] <= hi or size < 30_000:
                 raise SystemExit(f'第 {k} 段不合格：{m}，{size} 字节')
             computed = {'step': k, 'file': f'step{k}.mp4', 'bytes': size,
                         'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
                         'source': os.path.relpath(s, R),
-                        'source_sha256': hashlib.sha256(open(s, 'rb').read()).hexdigest(), **m}
+                        'source_sha256': hashlib.sha256(open(s, 'rb').read()).hexdigest(), 'trim': trim, **m}
             extra = {key: v for key, v in meta.get(str(k), {}).items() if key not in computed}  # meta 不能覆盖算出来的字段
             items.append({**extra, **computed})
             print(f'第 {k} 段 {m["w"]}×{m["h"]} {m["sec"]} 秒 {size // 1024} KB')
