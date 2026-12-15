@@ -100,21 +100,19 @@ function dressHands(on) {
   handFx.forEach(fx => fx.ch.forEach(({ o, mat }, i) => { const hex = mat.color ? mat.color.getHex() : -1, skin = hex === 0xe2e6ef || hex === 0xbfc6d7; o.material = on && skin ? fx.skin : mat; if (i <= 2 || i >= fx.ch.length - 3) o.visible = !on; }));
   hands.forEach(h => h.soft.visible = !on);
 }
+fb.flipArm = { R: true }; // 陈远倒着漂，右臂伸向盘时和静止姿态几乎反向
 const ROLE = { me: 0, fa: 2, fb: 1 }; // 各自负责的声部：琴键、鼓垫、触条
 [['me', me], ['fa', fa], ['fb', fb]].forEach(([k, f]) => { const p = ENTRY[k]; f.g.position.set(p[0], HIP + p[1], p[2]); });
 
 const ARM = { L: ['LeftArm', 'LeftForeArm', 'LeftHand'], R: ['RightArm', 'RightForeArm', 'RightHand'] };
 const p0 = V(), p1 = V(), d0 = V(), d1 = V(), qa = new T.Quaternion(), qp = new T.Quaternion(), qi = new T.Quaternion(), fw = V(), sd = V(), dd = V(), el = V(), dn = V(), v3 = V();
-const mid = new T.Vector3(), qm = new T.Quaternion(), qn = new T.Quaternion();
-function aimBone(f, name, child, dir, stable) {
+const qm = new T.Quaternion();
+function aimBone(f, name, child, dir, flip) {
   const bn = f.bones[name], ch = f.bones[child]; if (!bn || !ch) return;
   bn.quaternion.copy(f.rest[name]); bn.updateWorldMatrix(true, true); bn.getWorldPosition(p0); ch.getWorldPosition(p1);
-  d0.copy(p1).sub(p0).normalize(); qa.setFromUnitVectors(d0, dir);
-  const c = d0.dot(dir);
-  if (stable && c < -0.2) { // 手臂要转到接近反方向时旋转轴会乱跳：改成经过身体前方分两步转，在点积 -0.2 到 -0.6 之间平滑过渡
-    mid.copy(fw).addScaledVector(d0, -fw.dot(d0)); if (mid.lengthSq() < 1e-6) mid.copy(sd); mid.normalize();
-    qm.setFromUnitVectors(d0, mid); qn.setFromUnitVectors(mid, dir).multiply(qm); qa.slerp(qn, Math.min(1, (-0.2 - c) / 0.4));
-  }
+  d0.copy(p1).sub(p0).normalize();
+  if (flip) { qm.setFromAxisAngle(fw, Math.PI); d0.applyQuaternion(qm); qa.setFromUnitVectors(d0, dir).multiply(qm); } // 从「手臂举过头顶」的姿态起转：倒着漂的人伸向头那边时不必转近 180°，旋转轴不会乱跳
+  else qa.setFromUnitVectors(d0, dir);
   bn.parent.getWorldQuaternion(qp); qi.copy(qp).invert();
   bn.quaternion.copy(qi).multiply(qa).multiply(qp).multiply(f.rest[name]);
 }
@@ -141,9 +139,9 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   if (pv.lengthSq() > 0.5) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) { pv.normalize(); pl.lerp(pv, 1 - pq * (1 - Math.pow(0.0005, f.dt || 0.033))).normalize(); } }
   pv.copy(pl);
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
-  d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, true);
+  d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, f.flipArm && f.flipArm[side]);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
-  d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1, true);
+  d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
   if (target && w > 0.5 && f.palm && palmW > 0.01) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
@@ -413,7 +411,7 @@ window.cabinFrame = (time, dt) => {
       }
       if (me1 && step === 2) { if (j) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004); else tw1.set(-0.88, -0.35, 0.125); } // 第 3 步：右掌贴唱片，左手扶盘缘
       if (zone >= 0 && !solo && it !== cur && it !== want) { // 陈远空着的手向身体外侧张开漂着，不挤在脸前，也不伸到周岚的鼓垫上
-        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); tw1.x += j === 0 ? 0.18 : -0.18; tw1.y -= 0.12; tw1.z += 0.2; body.worldToLocal(tw1); // 用场景方向：向身体外侧、略低、朝镜头（他倒着漂，用身体自己的坐标轴会把手带到盘后面）
+        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); if (j === 0) { tw1.x += 0.08; tw1.y += 0.02; tw1.z += 0.24; } else { tw1.x -= 0.18; tw1.y -= 0.12; tw1.z += 0.2; } body.worldToLocal(tw1); // 靠周岚那一侧的手收近、抬高，不碰到她的头 // 用场景方向：向身体外侧、略低、朝镜头（他倒着漂，用身体自己的坐标轴会把手带到盘后面）
       }
       const idle = solo && it !== cur && it !== want; if (!f.rest2) f.rest2 = [0, 0]; f.rest2[j] = lerp(f.rest2[j], idle ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(idle ? 0.05 : 0.0002, d)); // 空着的手慢慢放松，轮到它时很快抬起来
       body.localToWorld(tw1);
