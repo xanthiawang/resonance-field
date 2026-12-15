@@ -141,3 +141,18 @@ window.__probeAll = (st, frames = 600) => {
   for (const k in m) m[k] = +m[k].toFixed(3);
   return { ...m, miss, notes };
 };
+
+// 自动播放一整轮，记录手、小臂、大臂在相邻两帧之间转过的角度；超过 limit 度的记为一次突跳（只算前后两帧都可见的人）
+window.__snaps = (seconds = 13, limit = 25, fps = 32) => {
+  __restoreScore(); const D = cabinDebug, Q = D.me.g.quaternion.constructor, prev = {}, vis = {}, ev = [];
+  D.go(5); __tick(64, 1000 / fps); D.go(0); D.setAuto(true);
+  for (let i = 0; i < fps * seconds; i++) {
+    __tick(1, 1000 / fps); const stp = +document.getElementById('cNum').textContent;
+    for (const n of ['me', 'fa', 'fb']) for (const b of ['LeftHand', 'RightHand', 'LeftForeArm', 'RightForeArm', 'LeftArm', 'RightArm']) {
+      const key = n + b, v = D[n].g.visible, q = new Q(); D[n].bones[b].getWorldQuaternion(q);
+      if (prev[key] && v && vis[key]) { const a = prev[key].angleTo(q) * 180 / Math.PI; if (a > limit) ev.push([+(i / fps).toFixed(2), stp, key, +a.toFixed(0)]); }
+      prev[key] = q; vis[key] = v;
+    }
+  }
+  D.setAuto(false); return ev;
+};

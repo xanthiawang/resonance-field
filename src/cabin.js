@@ -105,10 +105,17 @@ const ROLE = { me: 0, fa: 2, fb: 1 }; // 各自负责的声部：琴键、鼓垫
 
 const ARM = { L: ['LeftArm', 'LeftForeArm', 'LeftHand'], R: ['RightArm', 'RightForeArm', 'RightHand'] };
 const p0 = V(), p1 = V(), d0 = V(), d1 = V(), qa = new T.Quaternion(), qp = new T.Quaternion(), qi = new T.Quaternion(), fw = V(), sd = V(), dd = V(), el = V(), dn = V(), v3 = V();
-function aimBone(f, name, child, dir) {
+const mid = new T.Vector3(), qm = new T.Quaternion(), qn = new T.Quaternion();
+function aimBone(f, name, child, dir, stable) {
   const bn = f.bones[name], ch = f.bones[child]; if (!bn || !ch) return;
   bn.quaternion.copy(f.rest[name]); bn.updateWorldMatrix(true, true); bn.getWorldPosition(p0); ch.getWorldPosition(p1);
-  d0.copy(p1).sub(p0).normalize(); qa.setFromUnitVectors(d0, dir); bn.parent.getWorldQuaternion(qp); qi.copy(qp).invert();
+  d0.copy(p1).sub(p0).normalize(); qa.setFromUnitVectors(d0, dir);
+  const c = d0.dot(dir);
+  if (stable && c < -0.2) { // 手臂要转到接近反方向时旋转轴会乱跳：改成经过身体前方分两步转，在点积 -0.2 到 -0.6 之间平滑过渡
+    mid.copy(fw).addScaledVector(d0, -fw.dot(d0)); if (mid.lengthSq() < 1e-6) mid.copy(sd); mid.normalize();
+    qm.setFromUnitVectors(d0, mid); qn.setFromUnitVectors(mid, dir).multiply(qm); qa.slerp(qn, Math.min(1, (-0.2 - c) / 0.4));
+  }
+  bn.parent.getWorldQuaternion(qp); qi.copy(qp).invert();
   bn.quaternion.copy(qi).multiply(qa).multiply(qp).multiply(f.rest[name]);
 }
 function basis(f) { f.g.getWorldQuaternion(qa); fw.set(0, 0, 1).applyQuaternion(qa); sd.set(1, 0, 0).applyQuaternion(qa); dn.set(0, -1, 0).applyQuaternion(qa); }
@@ -130,13 +137,15 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
-  d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
+  d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, true);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
-  d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
+  d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1, true);
   if (target && w > 0.5 && f.palm && palmW > 0.01) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
-    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2) * palmW;
+    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); if (!f.pa) f.pa = { L: 0, R: 0 };
+    ang += Math.round((f.pa[side] - ang) / (Math.PI * 2)) * Math.PI * 2; f.pa[side] = ang; // 角度接着上一帧算，不在正负 180° 处翻面
+    ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2) * palmW;
     qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
   }
   if (clip && amt < 1) bs.forEach((b, i) => { QT.copy(b.quaternion); b.quaternion.slerpQuaternions(QC[i], QT, Math.max(0, amt)); });
