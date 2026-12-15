@@ -4997,7 +4997,7 @@ const HIP = FLOOR + 0.98; // 站立时髋部高度
 /* 每步 [x, 髋高偏移, z, 侧倾, 左臂, 右臂] */
 const POSE = {
   me: [[-1.75, 0.03, -2.5, 0, 0, 0, null, 0, 0.03], [-0.84, 0.02, -1.93, 0, 1, 1, null, 0, 0.1], [-0.72, 0.0, -1.88, 0, 1, 1, null, 0, 0.1], [-0.8, -0.4, -1.86, 0, 1, 1, null, 0.9, 0.1], [-0.8, -0.4, -1.86, 0, 1, 1, null, 0.9, 0.1], [-0.8, -0.38, -1.86, 0, 1, 1, null, 0.9, 0.1]],
-  fa: [null, null, null, [1.75, 0.04, -2.35, 0, 0, 0, -0.9, 0, 0.02], [0.86, 0.03 + LIFT, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.88, 0.04 + LIFT, -1.93, 0, 0, 1, null, 0.03, 0.1]],
+  fa: [null, null, null, [1.75, 0.04, -2.35, 0, 0, 0, -0.9, 0, 0.02], [0.86, 0.03 + LIFT, -1.93, 0, 0, 1, null, 0.03, 0.14], [0.88, 0.04 + LIFT, -1.93, 0, 1, 1, null, 0.03, 0.1]],
   fb: [null, null, null, null, [0.3, 1.13 + LIFT, -1.9, -2.62, 1, 1, Math.PI, 0, 0], [0.3, 1.15 + LIFT, -1.9, -2.58, 1, 1, Math.PI, 0, 0]], // 两位旅伴随盘一起抬高
 };
 const ENTRY = { me: POSE.me[0], fa: [1.9, 0.03, -2.3, 0, 0, 0, -1.2, 0, 0.03], fb: [0.9, 1.75 + LIFT, -2.3, -2.62, 0, 0, Math.PI, 0, 0] }; // 入场前的位置与朝向
@@ -5153,7 +5153,7 @@ document.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => $(b.dat
 document.querySelectorAll('dialog.sheet').forEach(d => { d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.querySelector('.x').onclick = () => d.close(); });
 
 const LBL = [ // 锚在头部骨骼上，off 是世界坐标里的偏移
-  { f: me, off: [-0.02, 0.3], t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true },
+  { f: me, off: [-0.02, 0.3], offDive: [-0.28, 0.22], from: 3, t: '林澈 · 首次太空旅行', c: '#284ffd', on: () => true }, // 演奏时标签移到头的左边，不压在盘上
   { f: fa, off: [0.12, 0.3], t: '周岚 · 旅伴', c: '#00a7fa', on: () => step >= 3 },
   { f: fb, off: [-0.5, 0.3], offDive: [-0.62, 0.36], t: '陈远 · 旅伴', c: '#6552ff', on: () => step >= 4 },
   { o: holder, off: [0, S * 1.04], t: 'Orbit 01 · 轨道合奏盘', c: '#12192b', on: () => step === 0 || step === 5 && false },
@@ -5263,18 +5263,22 @@ window.cabinFrame = (time, dt) => {
     } else for (let j = 0; j < lim; j++) if (list[j].amt > 0.6 && (!want || list[j].amt > want.amt)) want = list[j];
     if (me1 && step === 3 && next >= 0 && next < lim) want = list[next];
     const near = it => { body.localToWorld(tw1.copy(it.pos)); const dL = f.arm[0] > 0.5 ? f.aim[0].distanceTo(tw1) : 1e9, dR = f.arm[1] > 0.5 ? f.aim[1].distanceTo(tw1) : 1e9; return dL < dR ? 0 : 1; };
-    const pick = it => solo ? (list.indexOf(it) <= ZONE ? 0 : 1) : near(it);
-    if (solo && !f.kp) f.tgt = [list[0], list[ZONE + 1]]; // 刚开始弹旋律：两只手各回自己那一侧，不沿用之前步骤里的目标
-    const hold = cur ? (f.tgt[0] === cur ? 0 : f.tgt[1] === cur ? 1 : -1) : -1;
+    const zone = solo ? ZONE : n === 'fb' && play ? 2 : -1; // 按键号分左右手：林澈 0–3 号键归左手；陈远倒着漂，0–2 号触条（画面右侧）归左手
+    const can = j => (j ? p[5] : p[4]) > 0.5; // 这一步里这只手臂有没有启用；没启用的手不接音
+    const pick = it => { const h = zone >= 0 ? (list.indexOf(it) <= zone ? 0 : 1) : near(it); return can(h) ? h : 1 - h; };
+    const has = (it, j) => f.tgt[j] === it && can(j);
+    if (zone >= 0 && !f.zi) { f.tgt = [list[0], list[zone + 1]]; f.zi = true; } // 刚开始演奏：两只手各回自己那一侧，不沿用之前步骤里的目标
+    const hold = cur ? (has(cur, 0) ? 0 : has(cur, 1) ? 1 : -1) : -1;
     if (hold >= 0) f.ah = hold; else if (cur) { f.ah = pick(cur); f.tgt[f.ah] = cur; }
-    if (want && want !== f.tgt[0] && want !== f.tgt[1]) {
+    if (want && !has(want, 0) && !has(want, 1)) {
       const h = pick(want);
       if (!(cur && f.tgt[h] === cur && !half)) { f.tgt[h] = want; if (!cur) f.ah = h; }
     }
+    if (!cur && want) { const hw = has(want, 0) ? 0 : has(want, 1) ? 1 : -1; if (hw >= 0) f.ah = hw; } // 休止的拍子里，主手是准备下一个音的那只
     if (f.ah == null) f.ah = 1;
     f.want = want;
     hands[ROLE[n]].root.visible = false; f.bones.RightHand.scale.setScalar(1); f.bones.LeftHand.scale.setScalar(1);
-    if (!play) { f.follow = null; f.kp = null; f.lastK = null; f.rest2 = null; }
+    if (!play) { f.follow = null; f.kp = null; f.lastK = null; f.rest2 = null; f.zi = false; }
     if (solo) { // 林澈：身体先停在刚弹的键的姿态，下一个音前三拍开始转向下一个键的姿态，只看键号，不随自身姿态反馈
       const ia = cur ? list.indexOf(cur) : -1, ib = want ? list.indexOf(want) : -1; if (ia >= 0) f.lastK = ia;
       const ka = ia >= 0 ? ia : f.lastK != null ? f.lastK : ib >= 0 ? ib : 0, kb = ib >= 0 ? ib : ka;
@@ -5286,12 +5290,21 @@ window.cabinFrame = (time, dt) => {
     [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
       const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
       if (me1 && step === 1) tw1.set(j ? -0.86 : -0.95, j ? 0.3 : -0.05, 0.125); // 第 2 步：两只手都搭在盘缘上
+      if (n === 'fa' && step === 5) { const th = j ? -0.15 : -0.5; tw1.set(Math.cos(th) * 0.93, Math.sin(th) * 0.93, 0.125); } // 第 6 步周岚不弹了，两只手扶在盘的右侧边缘
       if (me1 && step === 2) { if (j) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004); else tw1.set(-0.9, 0.22, 0.125); } // 第 3 步：右掌贴唱片，左手扶盘缘
-      const idle = solo && it !== cur && it !== want; if (!f.rest2) f.rest2 = [0, 0]; f.rest2[j] = lerp(f.rest2[j], idle ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(idle ? 0.05 : 0.0002, d)); // 空着的手慢慢放松垂下，轮到它时很快抬起来
-      body.localToWorld(tw1); const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
+      if (zone >= 0 && !solo && it !== cur && it !== want) { // 陈远空着的手向身体外侧张开漂着，不挤在脸前，也不伸到周岚的鼓垫上
+        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); tw1.x += j === 0 ? 0.26 : -0.26; tw1.y -= 0.06; tw1.z += 0.16; body.worldToLocal(tw1); // 用场景方向：向身体外侧、略低、朝镜头（他倒着漂，用身体自己的坐标轴会把手带到盘后面）
+      }
+      const idle = solo && it !== cur && it !== want; if (!f.rest2) f.rest2 = [0, 0]; f.rest2[j] = lerp(f.rest2[j], idle ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(idle ? 0.05 : 0.0002, d)); // 空着的手慢慢放松，轮到它时很快抬起来
+      body.localToWorld(tw1);
+      if (solo && f.rest2[j] > 0.001) { // 林澈空着的手：失重时手臂自然微曲、浮在胸前，不是直直垂下
+        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw3); tw3.addScaledVector(fw, 0.3).addScaledVector(dn, 0.24).addScaledVector(sd, j === 0 ? 0.06 : -0.06);
+        tw1.lerp(tw3, f.rest2[j]);
+      }
+      const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
       const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * (solo ? 0.4 : 0.6));
-      reachArm(f, side, f.arm[j] * (1 - 0.94 * (solo ? f.rest2[j] : 0)), tw2);
-      if (play && !me1 && j === act && f.arm[j] > 0.5) { // 两位旅伴：身体跟着正在弹的那只手漂过去，保证够得着
+      reachArm(f, side, f.arm[j], tw2);
+      if (play && !me1 && j === act && f.arm[j] > 0.5 && (it === cur || it === want)) { // 两位旅伴：身体跟着正在弹的那只手漂过去，保证够得着；空着的手不带动身体
         f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(v3);
         v3.sub(f.g.position); if (!f.follow) f.follow = V(); f.follow.copy(tw1).sub(v3).sub(IDEAL[n]);
       }
@@ -5317,7 +5330,7 @@ window.cabinFrame = (time, dt) => {
   if (showLbl) LBL.forEach(l => {
     if (!l.on()) { l.el.hidden = true; return; }
     if (l.f) { if (!l.f.ready || !l.f.g.visible) { l.el.hidden = true; return; } l.f.bones.Head.getWorldPosition(v3); } else l.o.getWorldPosition(v3);
-    const of = l.offDive && step >= 4 ? l.offDive : l.off; v3.x += of[0]; v3.y += of[1]; v3.project(ccam);
+    const of = l.offDive && step >= (l.from || 4) ? l.offDive : l.off; v3.x += of[0]; v3.y += of[1]; v3.project(ccam);
     const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H;
     l.el.hidden = !(v3.z < 1 && x > W * 0.34 && x < W - 70 && y > 118 && y < H - 130); l.el.style.left = x + 'px'; l.el.style.top = y + 'px';
   });
