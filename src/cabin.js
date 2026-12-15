@@ -135,7 +135,10 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   if (target && w > 0.02) { nn.copy(target).sub(p0).normalize(); ep.copy(target).addScaledVector(nn, -HAND); gl.lerp(ep, Math.min(1, w)); }
   nn.copy(gl).sub(p0); const d = clamp(nn.length(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.004); nn.normalize();
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
+  pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)); // 肘部朝下、略朝外
+  if (!f.pole) f.pole = { L: V(), R: V() }; const pv = f.pole[side], pq = clamp((pl.length() - 0.05) / 0.25, 0, 1); // 手臂几乎顺着这个方向伸时它不可靠，改用上一帧的肘部方向，避免肘部左右翻
+  if (pv.lengthSq() > 0.5 && pq < 1) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) pl.normalize().multiplyScalar(pq).addScaledVector(pv.normalize(), 1 - pq); }
+  pl.normalize(); pv.copy(pl);
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, true);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
@@ -320,7 +323,7 @@ window.cabinFrame = (time, dt) => {
   [['me', me], ['fa', fa], ['fb', fb]].forEach(([n, f], idx) => {
     const p = POSE[n][step]; f.g.visible = !!p; f.sh.visible = !!p;
     if (!f.vel) { f.vel = V(); f.pos = f.g.position.clone(); f.look = V(); f.tgt = [null, null]; }
-    if (!p) { f.follow = null; hands[ROLE[n]].root.visible = false; const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = 0; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
+    if (!p) { f.follow = null; hands[ROLE[n]].root.visible = false; const q = ENTRY[n]; f.pos.set(q[0], HIP + q[1], q[2]); f.vel.set(0, 0, 0); f.g.position.copy(f.pos); f.g.rotation.order = 'YXZ'; f.g.rotation.set(q[8], q[6], q[3]); f.arm[0] = f.arm[1] = -1; f.aim[0].set(0, 0, 0); f.aim[1].set(0, 0, 0); f.look.set(0, 0, 0); f.tgt = [null, null]; return; }
     const inv = Math.abs(p[3]) > 1, me1 = n === 'me';
     const solo = me1 && step >= 3 && !!state.tracks[0]; // 林澈弹旋律：直身、收腿、整体前探，不弯腰
     const upr = solo || (me1 && (step === 1 || step === 2 || step === 5)); // 扶盘缘、按唱片、曲终看手环时也保持躯干挺直
@@ -344,6 +347,7 @@ window.cabinFrame = (time, dt) => {
       : p[8] - (f.w && f.w.float ? f.w.float * (inv ? 0.25 : 0.5) : 0) + (inv ? 0 : clamp(vf * 0.3, -0.2, 0.26)) + (playing ? pulse * 0.03 : 0);
     f.g.rotation.x = lerp(f.g.rotation.x, pitch, kr);
     f.sh.position.x = f.g.position.x; f.sh.position.z = f.g.position.z; f.sh.material.opacity = clamp(1.1 - (f.g.position.y - HIP) * 0.9, 0.2, 1);
+    if (f.arm[0] < 0) { f.arm[0] = p[4]; f.arm[1] = p[5]; } // 刚出场的人直接用这一步的手臂姿态，不从漂浮动作慢慢混过来（倒着漂的人混合时手臂会翻转）
     f.arm[0] = lerp(f.arm[0], p[4], k); f.arm[1] = lerp(f.arm[1], p[5], k); f.crouch = lerp(f.crouch || 0, p[7], k);
     if (!f.ready) return;
     const clip = f.act && f.act.float ? (me1 && step === 0 && f.act.listen ? 'listen' : n === 'fa' && step === 3 && f.act.wave ? 'wave' : 'float') : null;
