@@ -136,9 +136,10 @@ function reachArm(f, side, amt, target, palmW = 1) { // 两段骨骼求解：肩
   nn.copy(gl).sub(p0); const d = clamp(nn.length(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.004); nn.normalize();
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)); // 肘部朝下、略朝外
-  if (!f.pole) f.pole = { L: V(), R: V() }; const pv = f.pole[side], pq = clamp((pl.length() - 0.05) / 0.25, 0, 1); // 手臂几乎顺着这个方向伸时它不可靠，改用上一帧的肘部方向，避免肘部左右翻
-  if (pv.lengthSq() > 0.5 && pq < 1) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) pl.normalize().multiplyScalar(pq).addScaledVector(pv.normalize(), 1 - pq); }
-  pl.normalize(); pv.copy(pl);
+  // 肘部方向每帧只朝算出来的方向转一部分；手臂几乎顺着参考方向伸时算出来的方向不可靠，就几乎不转，沿用上一帧，肘部不会突然翻到另一边
+  if (!f.pole) f.pole = { L: V(), R: V() }; const pv = f.pole[side], pq = clamp((pl.length() - 0.05) / 0.25, 0, 1); pl.normalize();
+  if (pv.lengthSq() > 0.5) { pv.addScaledVector(nn, -pv.dot(nn)); if (pv.lengthSq() > 1e-4) { pv.normalize(); pl.lerp(pv, 1 - pq * (1 - Math.pow(0.0005, f.dt || 0.033))).normalize(); } }
+  pv.copy(pl);
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1, true);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
@@ -397,7 +398,7 @@ window.cabinFrame = (time, dt) => {
       if (!f.kp) f.kp = [0, 0, 0, f.crouch || 0.9, 0, 0, 0, 0];
       for (let i = 0; i < 8; i++) f.kp[i] = lerp(f.kp[i], A[i] + (B[i] - A[i]) * w, k === 1 ? 1 : 1 - Math.pow(0.0005, d));
     }
-    const sp = 1 - Math.pow(solo ? 0.00005 : 0.0004, d), act = f.ah != null && f.arm[f.ah] > 0.5 ? f.ah : 1;
+    f.dt = d; const sp = 1 - Math.pow(solo ? 0.00005 : 0.0004, d), act = f.ah != null && f.arm[f.ah] > 0.5 ? f.ah : 1;
     [[1, 'R'], [0, 'L']].forEach(([j, side]) => {
       const it = f.tgt[j]; tw1.copy(it.pos); tw1.z = 0.125 + (1 - Math.min(1, it.amt * 1.4)) * 0.045;
       if (me1 && step === 1) tw1.set(j ? -0.86 : -0.95, j ? 0.3 : -0.05, 0.125); // 第 2 步：两只手都搭在盘缘上
@@ -421,7 +422,7 @@ window.cabinFrame = (time, dt) => {
         tw1.lerp(tw3, f.rest2[j]);
       }
       const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
-      const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * (solo ? 0.4 : 0.6));
+      const dist = a.distanceTo(tw1); a.lerp(tw1, sp); if (!f.lift) f.lift = [0, 0]; f.lift[j] = lerp(f.lift[j], Math.min(0.1, dist * (solo ? 0.4 : 0.6)), k === 1 ? 1 : 1 - Math.pow(0.001, d)); tw2.copy(a); tw2.z += f.lift[j]; // 换键时手抬离盘面的高度逐渐变化
       const loose = (zone >= 0 && !solo && it !== cur && it !== want) || (solo && f.rest2[j] > 0.5); // 空着的手不转手腕去对盘面
       if (!f.pw) f.pw = [1, 1]; f.pw[j] = lerp(f.pw[j], loose ? 0 : 1, k === 1 ? 1 : 1 - Math.pow(0.003, d)); // 掌心朝盘面的转动逐渐加上或去掉，手腕不突然翻
       reachArm(f, side, f.arm[j], tw2, f.pw[j]);
