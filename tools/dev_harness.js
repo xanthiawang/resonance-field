@@ -82,18 +82,39 @@ window.__solveD = (k, nb, nRand = 80) => {
 window.__probeMelody = (frames = 1300) => {
   __restoreScore(); const D = cabinDebug, f = D.me, V3 = f.g.position.constructor, c = new V3(), t = new V3();
   D.go(3); f.kp = null; __tick(60);
-  const open = [], done = []; let last = Math.floor(elapsed / beat);
+  const open = [], done = []; let last = Math.floor(elapsed / beat), deep = -1; const C0 = cabinDebug.holder.position; // deep：手腕或肘伸到键面以里的最大深度，负数表示没穿
   for (let i = 0; i < frames; i++) {
     __tick(1); const nb = Math.floor(elapsed / beat);
     if (nb !== last) { const k = score[0][nb % 64]; if (k >= 0) open.push({ k, left: 4, best: 1e9 }); last = nb; }
     for (const o of open) {
       t.copy(data[0][o.k].pos); t.z = 0.125; body.localToWorld(t);
-      for (const s of ['Left', 'Right']) { f.bones[s + 'Hand'].getWorldPosition(c); o.best = Math.min(o.best, c.distanceTo(t) - 0.15); }
+      for (const s of ['Left', 'Right']) { f.bones[s + 'Hand'].getWorldPosition(c); o.best = Math.min(o.best, Math.abs(c.distanceTo(t) - 0.15)); }
       o.left--;
     }
     while (open.length && open[0].left <= 0) done.push(open.shift());
+    for (const s of ['Left', 'Right', 'LeftForeArm', 'RightForeArm']) { const b = f.bones[s.endsWith('Arm') ? s : s + 'Hand']; b.getWorldPosition(c); if (Math.hypot(c.x - C0.x, c.y - C0.y) < 0.6) deep = Math.max(deep, -2.13 - c.z); }
   }
   const by = {}; done.forEach(o => (by[o.k] = by[o.k] || []).push(o.best));
   const out = {}; for (const k in by) { const a = by[k].sort((x, y) => x - y); out[k] = { n: a.length, med: +a[a.length >> 1].toFixed(3), max: +a[a.length - 1].toFixed(3) }; }
-  return out;
+  out.deep = +deep.toFixed(3); return out;
+};
+
+// 每一步连续跑 frames 帧，记录三个人的位置范围、最大俯仰角和 NaN 次数
+window.__stab = (steps, frames = 600) => {
+  const D = cabinDebug, figs = { me: D.me, fa: D.fa, fb: D.fb }, res = {};
+  for (const st of steps) {
+    D.go(st); __tick(30); const ext = {};
+    for (const k in figs) ext[k] = { minY: 1e9, maxY: -1e9, minX: 1e9, maxX: -1e9, maxRot: 0, nan: 0 };
+    for (let i = 0; i < frames; i++) {
+      __tick(1);
+      for (const k in figs) {
+        const f = figs[k], p = f.g.position, e = ext[k]; if (!f.g.visible) continue;
+        if (!isFinite(p.x + p.y + p.z + f.g.rotation.x)) e.nan++;
+        e.minY = Math.min(e.minY, p.y); e.maxY = Math.max(e.maxY, p.y); e.minX = Math.min(e.minX, p.x); e.maxX = Math.max(e.maxX, p.x); e.maxRot = Math.max(e.maxRot, Math.abs(f.g.rotation.x));
+      }
+    }
+    for (const k in ext) { if (ext[k].minY === 1e9) { ext[k] = 'hidden'; continue; } for (const q in ext[k]) ext[k][q] = +ext[k][q].toFixed(2); }
+    res[st] = ext;
+  }
+  return res;
 };
