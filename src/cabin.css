@@ -94,6 +94,7 @@ dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
  #cVidTap{top:calc(var(--head) + 110px + var(--vw) * 9 / 32)}
  #cVidCap{top:calc(var(--head) + 110px + var(--vw) * 9 / 16 + 10px);font-size:12px;padding:6px 12px 6px 8px}
  #cView{bottom:auto;top:calc(var(--head) + 122px);left:auto;right:calc(var(--vl) + 12px);z-index:2;padding:6px;border-radius:20px;background:#0e172d8c}#cView span{display:none}
+ #cabin.vid #cView{top:calc(var(--head) + 110px + var(--vw) * 9 / 16 + 10px);right:var(--vl);padding:5px 6px 5px 12px;background:#ffffffcc;box-shadow:0 0 0 1px #12192b14}#cabin.vid #cView span{display:inline;font-size:12px}
  #cWash{background:linear-gradient(#eef1f899,#eef1f800 15%,#eef1f800 44%,#f3f5fbf7 60%)}
  #cStory{top:auto;bottom:calc(var(--head) + 78px);left:var(--gutter);right:var(--gutter);width:auto;transform:none;max-height:36dvh;overflow:auto}
  #cTitle{font-size:clamp(30px,8vw,44px)}#cStory dl div{padding:7px 0}
@@ -104,6 +105,6 @@ dialog.sheet::backdrop{background:#0c14268c;backdrop-filter:blur(6px)}
 @media(max-width:1060px) and (orientation:landscape){
  #cabin{--vw:min(calc(52vw - var(--gutter)),calc((100dvh - var(--head) - 190px) * 16 / 9));--vl:calc(100vw - var(--gutter) - var(--vw))}
  #cabin.vid #cStory{right:auto;width:40vw;top:calc(var(--head) + 66px);bottom:calc(var(--head) + 84px);max-height:none}
- #cVid{top:calc(var(--head) + 70px)}#cVidCap{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}
+ #cVid{top:calc(var(--head) + 70px)}#cVidCap{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px)}#cView{top:calc(var(--head) + 82px);right:calc(var(--gutter) + 12px)}#cabin.vid #cView{top:calc(var(--head) + 70px + var(--vw) * 9 / 16 + 4px);right:var(--gutter)}#cVidTap{top:calc(var(--head) + 70px + var(--vw) * 9 / 32)}
 }
 @media(prefers-reduced-motion:reduce){#cabin *{transition-duration:.01ms!important}}
