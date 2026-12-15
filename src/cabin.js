@@ -113,28 +113,33 @@ function aimBone(f, name, child, dir) {
 }
 function basis(f) { f.g.getWorldQuaternion(qa); fw.set(0, 0, 1).applyQuaternion(qa); sd.set(1, 0, 0).applyQuaternion(qa); dn.set(0, -1, 0).applyQuaternion(qa); }
 const gl = V(), ep = V(), nn = V(), pl = V();
-function reachArm(f, side, amt, target) { // 两段骨骼求解：肩、肘、腕三点确定后，指尖落在目标上
+const QC = [0, 1, 2].map(() => new T.Quaternion()), QT = new T.Quaternion();
+function reachArm(f, side, amt, target, palmOn = true) { // 两段骨骼求解：肩、肘、腕三点确定后，指尖落在目标上
   const [up, fore, hand] = ARM[side], bu = f.bones[up], bf = f.bones[fore], bh = f.bones[hand]; if (!bu || !bf || !bh) return; const sg = side === 'L' ? 1 : -1;
-  if (f.act && f.act.float && (!target || amt < 0.03)) return; // 放松时交给动作片段
+  const clip = f.act && f.act.float; // 有动作片段时：先按满权重解算，最后按 amt 从片段姿态过渡过去；放手时手臂不会直直伸出去
+  if (clip && (!target || amt < 0.01)) return;
+  const bs = [bu, bf, bh]; if (clip) bs.forEach((b, i) => QC[i].copy(b.quaternion));
+  const w = clip ? 1 : amt;
   bu.quaternion.copy(f.rest[up]); bf.quaternion.copy(f.rest[fore]); bh.quaternion.copy(f.rest[hand]); bu.updateWorldMatrix(true, true);
   bu.getWorldPosition(p0); bf.getWorldPosition(p1); bh.getWorldPosition(gl); const l1 = p0.distanceTo(p1), l2 = p1.distanceTo(gl), HAND = 0.15;
   dd.copy(dn).addScaledVector(fw, 0.1 + (f.swing || 0) * (side === 'R' ? 1 : 0.7)).addScaledVector(sd, 0.06 * sg).normalize();
-  if (!target || amt < 0.03) { aimBone(f, up, fore, dd); dd.addScaledVector(fw, 0.18).normalize(); aimBone(f, fore, hand, dd); return; } // 放松下垂，小臂略向前
+  if (!target || w < 0.03) { aimBone(f, up, fore, dd); dd.addScaledVector(fw, 0.18).normalize(); aimBone(f, fore, hand, dd); return; } // 放松下垂，小臂略向前
   gl.copy(p0).addScaledVector(dd, (l1 + l2) * 0.97);
-  if (target && amt > 0.02) { nn.copy(target).sub(p0).normalize(); ep.copy(target).addScaledVector(nn, -HAND); gl.lerp(ep, Math.min(1, amt)); }
+  if (target && w > 0.02) { nn.copy(target).sub(p0).normalize(); ep.copy(target).addScaledVector(nn, -HAND); gl.lerp(ep, Math.min(1, w)); }
   nn.copy(gl).sub(p0); const d = clamp(nn.length(), Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.004); nn.normalize();
   const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   pl.copy(dn).multiplyScalar(0.9).addScaledVector(sd, 0.5 * sg).addScaledVector(fw, 0.05); pl.addScaledVector(nn, -pl.dot(nn)).normalize(); // 肘部朝下、略朝外
   ep.copy(p0).addScaledVector(nn, a).addScaledVector(pl, h);
   d1.copy(ep).sub(p0).normalize(); aimBone(f, up, fore, d1);
   bf.updateWorldMatrix(true, true); bf.getWorldPosition(p0);
-  d1.copy(target && amt > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
-  if (target && amt > 0.5 && f.palm) { // 绕小臂转动手腕，让掌心朝向盘面
+  d1.copy(target && w > 0.5 ? target : gl).sub(p0).normalize(); aimBone(f, fore, hand, d1);
+  if (target && w > 0.5 && f.palm && palmOn) { // 绕小臂转动手腕，让掌心朝向盘面
     bh.updateWorldMatrix(true, false); bh.getWorldQuaternion(qa); nn.copy(f.palm[side]).applyQuaternion(qa); nn.addScaledVector(d1, -nn.dot(d1)).normalize();
     pl.set(0, 0, -1).addScaledVector(d1, d1.z).normalize(); // 盘面朝 +z，掌心朝 -z
-    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (amt - 0.5) * 2);
+    let ang = Math.atan2(ep.crossVectors(nn, pl).dot(d1), nn.dot(pl)); ang = clamp(ang, -2.2, 2.2) * Math.min(1, (w - 0.5) * 2);
     qp.setFromAxisAngle(d1, ang); qa.premultiply(qp); bh.parent.getWorldQuaternion(qi); bh.quaternion.copy(qi.invert().multiply(qa));
   }
+  if (clip && amt < 1) bs.forEach((b, i) => { QT.copy(b.quaternion); b.quaternion.slerpQuaternions(QC[i], QT, Math.max(0, amt)); });
 }
 function floatLegs(f, t, idx, c, tr) { // c 下蹲程度，tr 移动时腿向后拖的程度
   const w = REDUCED ? 0 : Math.sin(t * 0.7 + idx * 1.7) * 0.03 + Math.sin(t * 0.29 + idx) * 0.02;
@@ -391,9 +396,9 @@ window.cabinFrame = (time, dt) => {
         if (j) tw1.addScaledVector(sd, -0.07).addScaledVector(fw, 0.02).addScaledVector(dn, -0.03);
         body.worldToLocal(tw1);
       }
-      if (me1 && step === 2) { if (j) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004); else tw1.set(-0.9, 0.22, 0.125); } // 第 3 步：右掌贴唱片，左手扶盘缘
+      if (me1 && step === 2) { if (j) tw1.set(-0.27, 0.03, 0.14 + Math.sin(tAll * 3) * 0.004); else tw1.set(-0.88, -0.35, 0.125); } // 第 3 步：右掌贴唱片，左手扶盘缘
       if (zone >= 0 && !solo && it !== cur && it !== want) { // 陈远空着的手向身体外侧张开漂着，不挤在脸前，也不伸到周岚的鼓垫上
-        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); tw1.x += j === 0 ? 0.26 : -0.26; tw1.y -= 0.06; tw1.z += 0.16; body.worldToLocal(tw1); // 用场景方向：向身体外侧、略低、朝镜头（他倒着漂，用身体自己的坐标轴会把手带到盘后面）
+        f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(tw1); tw1.x += j === 0 ? 0.18 : -0.18; tw1.y -= 0.12; tw1.z += 0.2; body.worldToLocal(tw1); // 用场景方向：向身体外侧、略低、朝镜头（他倒着漂，用身体自己的坐标轴会把手带到盘后面）
       }
       const idle = solo && it !== cur && it !== want; if (!f.rest2) f.rest2 = [0, 0]; f.rest2[j] = lerp(f.rest2[j], idle ? 1 : 0, k === 1 ? 1 : 1 - Math.pow(idle ? 0.05 : 0.0002, d)); // 空着的手慢慢放松，轮到它时很快抬起来
       body.localToWorld(tw1);
@@ -403,7 +408,8 @@ window.cabinFrame = (time, dt) => {
       }
       const a = f.aim[j]; if (!a.lengthSq() || k === 1) a.copy(tw1);
       const dist = a.distanceTo(tw1); a.lerp(tw1, sp); tw2.copy(a); tw2.z += Math.min(0.1, dist * (solo ? 0.4 : 0.6));
-      reachArm(f, side, f.arm[j], tw2);
+      const loose = (zone >= 0 && !solo && it !== cur && it !== want) || (solo && f.rest2[j] > 0.5); // 空着的手不转手腕去对盘面
+      reachArm(f, side, f.arm[j], tw2, !loose);
       if (play && !me1 && j === act && f.arm[j] > 0.5 && (it === cur || it === want)) { // 两位旅伴：身体跟着正在弹的那只手漂过去，保证够得着；空着的手不带动身体
         f.bones[side === 'R' ? 'RightArm' : 'LeftArm'].getWorldPosition(v3);
         v3.sub(f.g.position); if (!f.follow) f.follow = V(); f.follow.copy(tw1).sub(v3).sub(IDEAL[n]);
