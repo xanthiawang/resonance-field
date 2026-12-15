@@ -218,11 +218,11 @@ vid.ontimeupdate = () => { vCap.hidden = !(vidOn && step === 5 && vid.currentTim
 vid.onerror = () => { if (!vidOn) return; vidOn = false; showVid(); toast('情景视频无法播放，已切换到 3D 舱内'); };
 vTap.onclick = playVid;
 $('cView').onclick = () => { vidOn = !vidOn; stepT = 0; showVid(); };
-let scoreWas = false;
+let scoreWas = false, vidWas = false;
 addEventListener('visibilitychange', () => { // 捕获阶段，先于原页面暂停伴奏的处理
   if (state.mode !== 'cabin') return;
-  if (document.hidden) { scoreWas = state.playing; if (vidOn) vid.pause(); }
-  else { if (scoreWas && !state.playing) playToggle(); if (vidOn) playVid(); }
+  if (document.hidden) { scoreWas = state.playing; vidWas = vidOn && !vid.paused && !vid.ended; if (vidOn) vid.pause(); }
+  else { if (scoreWas && !state.playing) playToggle(); if (vidOn && vidWas) playVid(); } // 只恢复原来在放的视频，已停在末帧的不重播
 }, true);
 STEPS.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${i + 1}</b>${s.key}`; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { setAuto(false); go(i); }; bar.appendChild(b); });
 function go(i) {

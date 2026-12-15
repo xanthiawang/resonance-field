@@ -46,6 +46,8 @@ def main():
                 raise SystemExit(f'缺少源视频：{s}')
             out = os.path.join(tmp, f'step{k}.mp4')
             trim = meta.get(str(k), {}).get('trim')
+            if trim is not None and not (isinstance(trim, list) and len(trim) == 2 and all(isinstance(v, (int, float)) and v == v and abs(v) != float('inf') for v in trim) and trim[0] >= 0 and trim[1] > 0):
+                raise SystemExit(f'第 {k} 段的 trim 应为 [起点秒, 时长秒]，起点不小于 0，时长大于 0：{trim}')
             cut = ['-ss', str(trim[0]), '-t', str(trim[1])] if trim else []  # 放在 -i 之后，逐帧精确截取
             subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', s, *cut,
                             '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=24',
